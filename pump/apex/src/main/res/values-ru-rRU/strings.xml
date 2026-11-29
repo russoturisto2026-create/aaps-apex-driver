@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="apex_description">Драйвер инсулиновой помпы Apex TruCare III (Bluetooth).</string>
-    <string name="apex_not_ready">Apex: драйвер ещё не готов.</string>
+    <string name="apex_bolus_with_carbs">Apex: с командой болюса пришли углеводы. Драйвер подаёт только инсулин, поэтому ничего не подано.</string>
     <string name="apex_password_missing">В AAPS не введён пароль Bluetooth, поэтому драйвер не работает с помпой. Подключите помпу на экране «Подключение помпы Apex»: её серийный номер, затем текущий B/P с экрана состояния помпы; если пароль на помпе выключен, введите 000000.</string>
     <string name="apex_bluetooth_off">Bluetooth на телефоне выключен. Драйвер не подключается к помпе, пока он не включён.</string>
     <string name="apex_password_given_up">Помпа отклонила пароль Bluetooth десять раз, и драйвер перестал пробовать. Посмотрите текущий B/P на экране состояния помпы и введите его в настройках Apex.</string>

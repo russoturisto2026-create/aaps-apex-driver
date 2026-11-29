@@ -2,7 +2,7 @@
 <resources>
     <string name="apex_pump" translatable="false">Apex</string>
     <string name="apex_description">Pump driver for the Apex TruCare III insulin pump (Bluetooth).</string>
-    <string name="apex_not_ready">Apex: the driver is not ready yet.</string>
+    <string name="apex_bolus_with_carbs">Apex: carbs came with the bolus command. The driver gives insulin only, so nothing was delivered.</string>
     <string name="apex_password_missing">No Bluetooth password is entered in AAPS, so the driver is not working with the pump. Connect the pump on the Apex pump connection screen: its serial, then the current B/P from the pump status screen; for a pump with its password switched off, enter 000000.</string>
     <string name="apex_bluetooth_off">The phone\'s Bluetooth is off. The driver does not connect to the pump until it is on.</string>
     <string name="apex_password_given_up">The pump refused the Bluetooth password ten times, so the driver has stopped trying. Read the current B/P from the pump status screen and enter it in the Apex settings.</string>

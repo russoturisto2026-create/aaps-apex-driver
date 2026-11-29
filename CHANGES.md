@@ -1,3 +1,18 @@
+# Changes: v4 from 2026.11.28.3 to 2026.11.29.1
+
+## Daily totals
+
+- **AAPS can load the pump's daily totals.** They are given from the driver's copy of the pump's
+  daily statistics, the one the last heartbeat reconciled. The pump is not read for them. The day
+  under way is given too, as it stood at that heartbeat.
+- The registration patch says the pump gives daily totals. **Apply the new patch**, the old one
+  does not have this line.
+
+## Commands
+
+- **A bolus command that comes with carbs is refused** with a text for the user. Before, the
+  driver threw an error and the loop run broke.
+
 # Changes: v4 from 2026.11.27.3 to 2026.11.28.3
 
 ## Basal at the pump's midnight
@@ -230,6 +245,21 @@ The branch `main` holds the v4 driver.
 - While extended boluses are allowed on the pump, the driver takes no command.
 
 ---
+
+# Изменения: v4 с 2026.11.28.3 до 2026.11.29.1
+
+## Суточные итоги
+
+- **AAPS может загрузить суточные итоги помпы.** Они берутся из копии суточной статистики помпы,
+  которую драйвер сверил на последнем пульсе. Помпа для этого не читается. Текущий день тоже
+  отдаётся, каким он был на этом пульсе.
+- В патче регистрации сказано, что помпа даёт суточные итоги. **Наложите новый патч**, в старом
+  этой строки нет.
+
+## Команды
+
+- **Команда болюса с углеводами получает отказ** с текстом для пользователя. Раньше драйвер
+  бросал ошибку, и проход петли обрывался.
 
 # Изменения: v4 с 2026.11.27.3 до 2026.11.28.3
 

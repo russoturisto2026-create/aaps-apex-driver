@@ -58,6 +58,7 @@ import app.aaps.pump.apex.pulse.ApexLinkSetup
 import app.aaps.pump.apex.pulse.HeartbeatTick
 import app.aaps.pump.apex.pulse.LinkSetup
 import app.aaps.pump.apex.state.ApexPumpState
+import app.aaps.pump.apex.statistics.DailyTotals
 import app.aaps.pump.apex.store.ApexDatabase
 import app.aaps.pump.apex.trace.ApexTrace
 import app.aaps.pump.apex.trace.ApexTraceCat
@@ -84,8 +85,6 @@ import kotlinx.coroutines.launch
  * heartbeats the loop decides on the rows in AAPS and its commands run as they come. The link is
  * held: the heartbeat comes over it. A bolus or a temporary basal is confirmed in its own turn,
  * by the pump's record or state, see [BolusCommand] and [TbrCommand].
- *
- * Not written yet: the verification of the picture, step 2 of the reconciliation.
  */
 // Pump plugin registration: the key range 1000-1200 is the pump drivers.
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
@@ -111,6 +110,7 @@ class ApexPumpPlugin(
     private val tbrCommand: TbrCommand,
     private val pumpSetup: ApexPumpSetup,
     private val pumpClock: ApexPumpClock,
+    private val dailyTotals: DailyTotals,
     private val trace: ApexTrace,
     private val rxBus: RxBus,
     private val blePreCheck: BlePreCheck,
@@ -272,7 +272,7 @@ class ApexPumpPlugin(
     }
 
     override suspend fun deliverTreatment(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {
-        require(detailedBolusInfo.carbs == 0.0) { detailedBolusInfo.toString() }
+        if (detailedBolusInfo.carbs != 0.0) return failed(rh.gs(R.string.apex_bolus_with_carbs))
         refusedByPumpState()?.let { return it }
         val result = bolusCommand.deliver(detailedBolusInfo, serialNumber())
         return pumpEnactResultProvider().success(result.success).enacted(result.enacted).bolusDelivered(result.deliveredUnits)
@@ -304,8 +304,10 @@ class ApexPumpPlugin(
     override suspend fun setExtendedBolus(insulin: Double, durationInMinutes: Int): PumpEnactResult = failed(rh.gs(R.string.apex_extended_unsupported))
     override suspend fun cancelExtendedBolus(): PumpEnactResult = failed(rh.gs(R.string.apex_extended_unsupported))
 
-    /** Not written yet: the daily totals will come from the pump's daily statistics. */
-    override suspend fun loadTDDs(): PumpEnactResult = failed(rh.gs(R.string.apex_not_ready))
+    /** The daily totals, from the days the last heartbeat reconciled, see [DailyTotals]. */
+    override suspend fun loadTDDs(): PumpEnactResult =
+        if (dailyTotals.load(serialNumber(), System.currentTimeMillis())) pumpEnactResultProvider().success(true).enacted(true)
+        else failed(rh.gs(R.string.apex_no_reconciliation))
 
     // Basal profile
 

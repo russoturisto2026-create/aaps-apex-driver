@@ -36,7 +36,7 @@ index dee7202f0e..bcbe462424 100644
  }
 \ No newline at end of file
 diff --git a/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpCapability.kt b/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpCapability.kt
-index 2e8a1fc079..3bcfe553cd 100644
+index 2e8a1fc079..5e2cc6723e 100644
 --- a/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpCapability.kt
 +++ b/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpCapability.kt
 @@ -23,7 +23,8 @@ enum class PumpCapability {
@@ -45,7 +45,7 @@ index 2e8a1fc079..3bcfe553cd 100644
      // Diaconn set without Refill and ReplaceBattery: the Equil wizard fills the reservoir and fits the charged battery
 -    EquilCapabilities(arrayOf(Capability.Bolus, Capability.ExtendedBolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.TDD, Capability.ManualTDDLoad));
 +    EquilCapabilities(arrayOf(Capability.Bolus, Capability.ExtendedBolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.TDD, Capability.ManualTDDLoad)),
-+    ApexCapabilities(arrayOf(Capability.Bolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.BasalRate30min, Capability.Refill, Capability.ReplaceBattery));
++    ApexCapabilities(arrayOf(Capability.Bolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.BasalRate30min, Capability.TDD, Capability.Refill, Capability.ReplaceBattery));
  
      var children: ArrayList<Capability> = ArrayList()
  
