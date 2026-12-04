@@ -4,6 +4,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.apex.aaps.AapsCarrier
 import app.aaps.pump.apex.aaps.AapsWrite
 import app.aaps.pump.apex.basal.BasalPeriodKeeper
+import app.aaps.pump.apex.basal.SuspendRow
 import app.aaps.pump.apex.bolus.BolusCells
 import app.aaps.pump.apex.bolus.BolusReconciliation
 import app.aaps.pump.apex.bolus.JournalBench
@@ -53,7 +54,7 @@ class ReconciliationTest {
     private val answer: ApexJournalAnswer<ApexBolusRecord> = mock()
     private val carrier: AapsCarrier = mock()
     private val preferences: Preferences = mock()
-    private val reconciliation = Reconciliation(AAPSLoggerTest(), store, journal, mock<TbrReconciliation>(), keeper, runningBolus, carrier, preferences, mock<ApexTrace>())
+    private val reconciliation = Reconciliation(AAPSLoggerTest(), store, journal, mock<TbrReconciliation>(), keeper, mock<SuspendRow>(), runningBolus, carrier, preferences, mock<ApexTrace>())
 
     /**
      * The picture of a heartbeat at [atMs], today's bolus field at [bolusRaw] steps, with the bolus journal read; [bolusRaw]

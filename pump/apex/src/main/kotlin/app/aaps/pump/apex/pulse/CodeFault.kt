@@ -46,6 +46,12 @@ class CodeFault(
     /** True until a reconciliation succeeded since AAPS started: a word of an AAPS that ran before may still be shown. */
     @Volatile private var wordMayStand = true
 
+    /** The driver stopped: the next start tries again, and a word shown may stand until it succeeds, as after an app start. */
+    fun forgetRun() {
+        standing = false
+        wordMayStand = true
+    }
+
     /** A reconciliation succeeded: the fault is over. */
     fun clear() {
         if (!standing && !wordMayStand) return

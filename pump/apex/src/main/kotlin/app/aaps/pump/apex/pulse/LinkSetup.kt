@@ -50,6 +50,11 @@ class LinkSetup(
     /** The user was told the firmware version cannot be read, and it was not read since. */
     @Volatile private var versionUnreadTold = false
 
+    /** The driver stopped: the next start tells again what it cannot read. */
+    fun forgetRun() {
+        versionUnreadTold = false
+    }
+
     /**
      * The firmware version, [read] or not. Without it the protocol is not known, and with it the form of
      * the stamps, see `ApexStamp`: nothing is reconciled and no command of ours is sent until it is read.

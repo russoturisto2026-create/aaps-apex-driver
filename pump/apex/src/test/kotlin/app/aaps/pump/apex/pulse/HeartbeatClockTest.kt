@@ -153,6 +153,15 @@ class HeartbeatClockTest {
     }
 
     @Test
+    fun `the driver stopped and started again - the link setup reads every object again, as after an app start`() {
+        started()
+        tick.forgetRun()
+        answers(null, succeeded = true)
+        assertTrue(tick.startIfNeeded())
+        verify(reader).read(any(), eq(serial), eq(card), eq(PictureReader.ReadAll.START))
+    }
+
+    @Test
     fun `the first reconciliation since AAPS started takes down a word of an error left from before`() {
         started()
         verify(notifications).dismiss(NotificationId.PUMP_SYNC_ERROR)

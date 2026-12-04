@@ -1,20 +1,29 @@
 package app.aaps.pump.apex.link
 
+import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.notifications.NotificationLevel
+import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.pump.apex.store.ApexStore
+import app.aaps.pump.apex.R
+import app.aaps.pump.apex.pulse.PumpAlarmCard
 import app.aaps.pump.apex.command.ApexPair
 import app.aaps.pump.apex.keys.ApexStringKey
 import app.aaps.pump.apex.state.ApexPumpState
+import app.aaps.pump.apex.store.ApexStore
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * Connecting a pump to AAPS and disconnecting it: its address, serial and password. A pump is
@@ -30,8 +39,12 @@ class ApexPairing(
     private val pumpSync: PumpSync,
     private val pumpState: ApexPumpState,
     private val store: ApexStore,
+    private val notificationManager: NotificationManager,
+    private val rh: ResourceHelper,
+    @ApplicationScope private val appScope: CoroutineScope,
     // Lazy: the connection asks this class whether a pump is on trial.
-    private val apexConnection: Lazy<ApexConnection>
+    private val apexConnection: Lazy<ApexConnection>,
+    private val alarmCard: PumpAlarmCard
 ) {
 
     enum class Outcome { CONNECTED, REFUSED, NO_ANSWER }
@@ -106,14 +119,25 @@ class ApexPairing(
      * Forget the pump whole: its address, serial and password, the link, and all the driver kept of it
      * (the journals, the day of the statistics, the orders, the clock). Connected again later, the pump
      * is a new one: its first journal is the past, and nothing is counted across the time it was away.
+     *
+     * Nothing is sent to the pump, so it does not matter whether it can be reached. The pump is not stopped:
+     * it goes on with its own basal. AAPS counts nothing more from it: the running temporary basal row ends
+     * now ([PumpSync.connectNewPump]), and the user is told to take the pump off.
+     *
+     * It runs in the application scope, so a screen that goes away cannot cut it in the middle.
      */
-    suspend fun disconnect() {
+    fun disconnect(): Job = appScope.launch(Dispatchers.IO) {
         val serial = preferences.get(ApexStringKey.ApexSerialNumber)
         aapsLogger.debug(LTag.PUMP, "Apex: user disconnected the pump $serial, all kept of it is dropped")
         forgetCredentials()
         apexConnection.value.disconnect(UNPAIRED_REASON)
         pumpState.reset()
-        if (serial.isNotEmpty()) withContext(Dispatchers.IO) { store.forgetPump(serial) }
+        alarmCard.forgetRun()
+        if (serial.isNotEmpty()) {
+            pumpSync.connectNewPump()
+            store.forgetPump(serial)
+            notificationManager.post(NotificationId.PUMP_WARNING, rh.gs(R.string.apex_removed_not_stopped), level = NotificationLevel.IMPORTANT)
+        }
     }
 
     private fun forgetCredentials() {

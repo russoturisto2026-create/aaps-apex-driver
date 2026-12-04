@@ -11,7 +11,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.apex.ApexConst
 import app.aaps.pump.apex.protocol.HeartbeatOverAnswer
 import app.aaps.pump.apex.keys.ApexStringKey
-import app.aaps.pump.apex.link.ApexBLE
+import app.aaps.pump.apex.link.ApexBleTransport
 import app.aaps.pump.apex.link.ApexConnection
 import app.aaps.pump.apex.protocol.ApexFrame
 import app.aaps.pump.apex.protocol.ApexProtocol
@@ -39,7 +39,7 @@ import dev.zacsweers.metro.SingleIn
 class ApexExchange(
     private val aapsLogger: AAPSLogger,
     private val preferences: Preferences,
-    private val apexBLE: ApexBLE,
+    private val apexBLE: ApexBleTransport,
     private val trace: ApexTrace,
     private val connection: ApexConnection,
     private val notificationManager: NotificationManager,

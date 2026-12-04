@@ -1,6 +1,6 @@
 package app.aaps.pump.apex.link
 
-/** What [ApexBLE] tells the layer above it: the link has no knowledge of frames, nor that layer of Android Bluetooth. */
+/** What [ApexBleTransportImpl] tells the layer above it: the link has no knowledge of frames, nor that layer of Android Bluetooth. */
 interface ApexBleCallback {
 
     /** The link is set up and ready. */

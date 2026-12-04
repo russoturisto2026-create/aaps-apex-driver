@@ -69,6 +69,19 @@ class HeartbeatTick(
     /** The picture of the reconciliation that runs now: a fault of the code reports it, see [CodeFault]. */
     @Volatile private var picture: PumpPicture? = null
 
+    /**
+     * The driver stopped: nothing of this run is trusted by the next start, as after an app start. The next
+     * start reads every object again, see [startIfNeeded].
+     */
+    fun forgetRun() {
+        startDone = false
+        picture = null
+        grid.forgetRun()
+        startTries.forgetRun()
+        codeFault.forgetRun()
+        report.forgetRun()
+    }
+
     /** False when the pump did not answer and nothing was kept. */
     fun run(heartbeatAtMs: Long): Boolean {
         grid.onHeartbeat(heartbeatAtMs)

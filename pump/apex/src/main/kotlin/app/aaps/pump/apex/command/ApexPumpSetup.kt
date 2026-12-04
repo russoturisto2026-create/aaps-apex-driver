@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.apex.ApexConst
 import app.aaps.pump.apex.R
+import app.aaps.pump.apex.exchange.ApexAnswer
 import app.aaps.pump.apex.keys.ApexStringKey
 import app.aaps.pump.apex.link.ApexBtPassword
 import app.aaps.pump.apex.link.ApexConnection
@@ -69,6 +70,10 @@ class ApexPumpSetup(
      * A new random Bluetooth password for the pump. Both readings the pump may take are stored before
      * the link comes back: the first is presented, the second once if the first is refused. The
      * password is not shown: it is on the pump's status screen, as B/P.
+     *
+     * When the answer is lost the pump may hold the new password or still the old one, and it never
+     * tells which. All three are stored to be presented in turn: the two readings of the new one, then
+     * the old one. The next link finds out which; a refusal of all three is told as any refused password.
      */
     fun changeBtPassword(): PumpEnactResult {
         if (!connection.isConnected) return failed(rh.gs(R.string.apex_not_connected))
@@ -77,18 +82,33 @@ class ApexPumpSetup(
             return failed(rh.gs(R.string.apex_password_unsupported))
         }
         val value = ApexBtPassword.random()
-        val failure = manager.setBtPassword(value)
-        if (failure != null) {
-            aapsLogger.error(LTag.PUMP, "Apex: Bluetooth password change failed, ${failure.text}")
-            notificationManager.post(NotificationId.PUMP_SETTINGS_FAILED, rh.gs(R.string.apex_password_change_failed, failure.text), level = NotificationLevel.URGENT)
-            return failed(failure.text)
-        }
+        val old = preferences.get(ApexStringKey.ApexBtPassword)
         val candidates = ApexBtPassword.candidatesFor(value)
-        preferences.put(ApexStringKey.ApexBtPassword, candidates[0])
-        preferences.put(ApexStringKey.ApexBtPasswordAlternate, candidates[1])
-        aapsLogger.info(LTag.PUMP, "Apex: the pump has a new Bluetooth password")
-        notificationManager.post(NotificationId.PUMP_SETTINGS_FAILED, rh.gs(R.string.apex_password_changed), level = NotificationLevel.INFO, validMinutes = 60)
-        return pumpEnactResultProvider().success(true).enacted(true)
+        when (manager.setBtPassword(value)) {
+            ApexAnswer.REFUSED  -> {
+                val why = "the pump refused the new password"
+                aapsLogger.error(LTag.PUMP, "Apex: Bluetooth password change failed, $why")
+                notificationManager.post(NotificationId.PUMP_SETTINGS_FAILED, rh.gs(R.string.apex_password_change_failed, why), level = NotificationLevel.URGENT)
+                return failed(why)
+            }
+
+            ApexAnswer.ACCEPTED -> {
+                preferences.put(ApexStringKey.ApexBtPassword, candidates[0])
+                preferences.put(ApexStringKey.ApexBtPasswordAlternate, ApexBtPassword.alternates(candidates[1]))
+                aapsLogger.info(LTag.PUMP, "Apex: the pump has a new Bluetooth password")
+                notificationManager.post(NotificationId.PUMP_SETTINGS_FAILED, rh.gs(R.string.apex_password_changed), level = NotificationLevel.INFO, validMinutes = 60)
+                return pumpEnactResultProvider().success(true).enacted(true)
+            }
+
+            ApexAnswer.NONE     -> {
+                preferences.put(ApexStringKey.ApexBtPassword, candidates[0])
+                preferences.put(ApexStringKey.ApexBtPasswordAlternate, ApexBtPassword.alternates(candidates[1], old))
+                aapsLogger.warn(LTag.PUMP, "Apex: the password change was not answered, the new password and then the old one are tried at the next link")
+                val unconfirmed = rh.gs(R.string.apex_password_unconfirmed)
+                notificationManager.post(NotificationId.PUMP_SETTINGS_FAILED, unconfirmed, level = NotificationLevel.NORMAL, validMinutes = 60)
+                return pumpEnactResultProvider().success(true).enacted(false).comment(unconfirmed)
+            }
+        }
     }
 
     private fun failed(comment: String): PumpEnactResult = pumpEnactResultProvider().success(false).enacted(false).comment(comment)

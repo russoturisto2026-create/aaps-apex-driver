@@ -4,6 +4,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.MidnightTime
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.pump.apex.clock.ApexPumpClock
 import app.aaps.pump.apex.bolus.BolusCells
 import app.aaps.pump.apex.store.ApexStore
@@ -30,7 +31,8 @@ class PictureReport(
     private val store: ApexStore,
     private val pumpState: ApexPumpState,
     private val pumpClock: ApexPumpClock,
-    private val trace: ApexTrace
+    private val trace: ApexTrace,
+    private val alarmCard: PumpAlarmCard
 ) {
 
     /** The few numbers the screen shows of the picture; [reconciled] false: no comparison of the day. */
@@ -52,7 +54,7 @@ class PictureReport(
     /** Where the comparison of the day starts, see [DayWindow]. */
     private fun dayWindowStart(serial: String, picture: PumpPicture, today: ApexDailyRecord, offsetMs: Long): DayWindow.Count {
         val count = DayWindow.Count(picture.heartbeatAtMs, today.dayClockSeconds, offsetMs, picture.status.deliveredTodayUnits, today.bolusUnits, today.basalUnits + today.tbrUnits)
-        return pumpState.dayWindow.move(count, store.clock(serial)?.writtenAtMs, MidnightTime.calc(picture.heartbeatAtMs))
+        return pumpState.dayWindow.move(count, store.clock(serial)?.writtenAtMs, MidnightTime.before(picture.heartbeatAtMs, SystemTimeZone.current()))
     }
 
     /** The newest bolus record: of the journal read at this heartbeat, or of the cells kept when it was not read. */
@@ -65,9 +67,13 @@ class PictureReport(
         "days".takeIf { picture.days.repeatedBroken }
     )
 
-    /** One line of the log and of the trace: what the picture holds. */
+    /** The driver stopped: the card of the pump's alarm goes, see [PumpAlarmCard.forgetRun]. */
+    fun forgetRun() = alarmCard.forgetRun()
+
+    /** One line of the log and of the trace: what the picture holds; the pump's alarm is told in AAPS, see [PumpAlarmCard]. */
     fun describe(picture: PumpPicture) {
         val card = picture.status
+        alarmCard.seen(card.activeAlarmCodes)
         val today = picture.days.answer.entries.firstOrNull()?.record
         val boluses = picture.boluses?.answer
         val topBolus = boluses?.entries?.firstOrNull()?.record

@@ -1,5 +1,5 @@
 diff --git a/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/DoseStepSize.kt b/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/DoseStepSize.kt
-index 8c3a6bc97a..0988c83940 100644
+index 8c3a6bc97ad..0988c83940c 100644
 --- a/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/DoseStepSize.kt
 +++ b/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/DoseStepSize.kt
 @@ -40,8 +40,17 @@ enum class DoseStepSize(private val entries: Array<DoseStepSizeEntry>) {
@@ -22,7 +22,7 @@ index 8c3a6bc97a..0988c83940 100644
          for (entry in entries)
              if (entry.from <= amount && entry.to > amount) return entry.value
 diff --git a/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/ManufacturerType.kt b/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/ManufacturerType.kt
-index dee7202f0e..bcbe462424 100644
+index dee7202f0ec..bcbe4624241 100644
 --- a/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/ManufacturerType.kt
 +++ b/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/ManufacturerType.kt
 @@ -14,6 +14,7 @@ enum class ManufacturerType(val description: String) {
@@ -36,21 +36,21 @@ index dee7202f0e..bcbe462424 100644
  }
 \ No newline at end of file
 diff --git a/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpCapability.kt b/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpCapability.kt
-index 2e8a1fc079..5e2cc6723e 100644
+index 54dbaaa4b44..0e2363866db 100644
 --- a/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpCapability.kt
 +++ b/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpCapability.kt
-@@ -23,7 +23,8 @@ enum class PumpCapability {
-     CarelevoCapabilities(arrayOf(Capability.Bolus, Capability.ExtendedBolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.BasalRate30min)),
- 
-     // Diaconn set without Refill and ReplaceBattery: the Equil wizard fills the reservoir and fits the charged battery
--    EquilCapabilities(arrayOf(Capability.Bolus, Capability.ExtendedBolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.TDD, Capability.ManualTDDLoad));
-+    EquilCapabilities(arrayOf(Capability.Bolus, Capability.ExtendedBolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.TDD, Capability.ManualTDDLoad)),
+@@ -26,7 +26,8 @@ enum class PumpCapability {
+     // Refill: users asked for Prime/Fill. The pump can be detached from the base plate, so the prime can go into the air.
+     // It is a PRIMING bolus and adds no IOB, so a prime while the pump is attached is insulin the loop does not see.
+     // No TDD: the driver cannot read daily totals from the pump (loadTDDs always failed), so AAPS counts them itself.
+-    EquilCapabilities(arrayOf(Capability.Bolus, Capability.ExtendedBolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.Refill));
++    EquilCapabilities(arrayOf(Capability.Bolus, Capability.ExtendedBolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.Refill)),
 +    ApexCapabilities(arrayOf(Capability.Bolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.BasalRate30min, Capability.TDD, Capability.Refill, Capability.ReplaceBattery));
  
      var children: ArrayList<Capability> = ArrayList()
  
 diff --git a/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpType.kt b/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpType.kt
-index 91a3ee8d04..d7801cb30b 100644
+index 91a3ee8d042..d7801cb30b7 100644
 --- a/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpType.kt
 +++ b/core/data/src/commonMain/kotlin/app/aaps/core/data/pump/defs/PumpType.kt
 @@ -501,6 +501,42 @@ enum class PumpType(
@@ -107,7 +107,7 @@ index 91a3ee8d04..d7801cb30b 100644
  
      companion object {
 diff --git a/database/impl/src/commonMain/kotlin/app/aaps/database/entities/embedments/InterfaceIDs.kt b/database/impl/src/commonMain/kotlin/app/aaps/database/entities/embedments/InterfaceIDs.kt
-index 45b6ba1f7e..2756be310f 100644
+index 45b6ba1f7e6..2756be310fa 100644
 --- a/database/impl/src/commonMain/kotlin/app/aaps/database/entities/embedments/InterfaceIDs.kt
 +++ b/database/impl/src/commonMain/kotlin/app/aaps/database/entities/embedments/InterfaceIDs.kt
 @@ -55,7 +55,8 @@ data class InterfaceIDs @Ignore constructor(
@@ -121,7 +121,7 @@ index 45b6ba1f7e..2756be310f 100644
          companion object {
  
 diff --git a/database/persistence/src/commonMain/kotlin/app/aaps/database/persistence/converters/PumpTypeExtension.kt b/database/persistence/src/commonMain/kotlin/app/aaps/database/persistence/converters/PumpTypeExtension.kt
-index 915e9fb8e4..28ab8553c6 100644
+index 915e9fb8e4e..28ab8553c6d 100644
 --- a/database/persistence/src/commonMain/kotlin/app/aaps/database/persistence/converters/PumpTypeExtension.kt
 +++ b/database/persistence/src/commonMain/kotlin/app/aaps/database/persistence/converters/PumpTypeExtension.kt
 @@ -44,6 +44,7 @@ fun InterfaceIDs.PumpType.fromDb(): PumpType =
@@ -140,14 +140,15 @@ index 915e9fb8e4..28ab8553c6 100644
  
      }
 diff --git a/settings.gradle b/settings.gradle
-index ac3ed7318e..18c82c3af9 100644
+index 8c196465460..b8f8632884f 100644
 --- a/settings.gradle
 +++ b/settings.gradle
-@@ -54,6 +54,7 @@ include ':pump:omnipod:dash'
+@@ -55,6 +55,8 @@ include ':pump:omnipod:dash'
  include ':pump:omnipod:eros'
  include ':pump:common'
  include ':pump:rileylink'
 +include ':pump:apex'
++include ':pump:apex:emulator'
  include ':pump:carelevo'
  include ':pump:carelevo:protocol'
  include ':pump:carelevo:emulator'

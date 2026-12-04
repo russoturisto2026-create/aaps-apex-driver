@@ -1,7 +1,7 @@
 package app.aaps.pump.apex.link
 
 /**
- * The wait before the next attempt at a link. [ApexBLE] changes it under its own lock, together with
+ * The wait before the next attempt at a link. [ApexBleTransportImpl] changes it under its own lock, together with
  * the link's end, so a connect that sees the link idle sees the wait too; it is read without one.
  *
  * @param now the clock, milliseconds

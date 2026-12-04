@@ -17,17 +17,15 @@ import app.aaps.pump.apex.exchange.ApexExchange
 import app.aaps.pump.apex.keys.ApexIntKey
 import app.aaps.pump.apex.keys.ApexIntNonKey
 import app.aaps.pump.apex.keys.ApexStringKey
-import app.aaps.pump.apex.link.ApexBLE
+import app.aaps.pump.apex.link.ApexBleTransport
 import app.aaps.pump.apex.link.ApexBtPassword
 import app.aaps.pump.apex.link.ApexConnection
-import app.aaps.pump.apex.protocol.ApexBasalProfile
 import app.aaps.pump.apex.protocol.ApexBolusRecord
 import app.aaps.pump.apex.protocol.ApexDailyRecord
 import app.aaps.pump.apex.protocol.ApexFinishedTbr
 import app.aaps.pump.apex.protocol.ApexFinishedTbrAnswer
 import app.aaps.pump.apex.protocol.ApexFrame
 import app.aaps.pump.apex.protocol.ApexJournalAnswer
-import app.aaps.pump.apex.protocol.ApexPayload
 import app.aaps.pump.apex.protocol.ApexProtocol
 import app.aaps.pump.apex.protocol.ApexRead
 import app.aaps.pump.apex.protocol.ApexResponseFrame
@@ -40,7 +38,6 @@ import app.aaps.pump.apex.protocol.ApexVersion
 import app.aaps.pump.apex.state.ApexPumpState
 import app.aaps.pump.apex.trace.ApexTrace
 import app.aaps.pump.apex.trace.ApexTraceCat
-import app.aaps.pump.apex.exchange.ReadRule
 import app.aaps.pump.apex.command.AwaitResult
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.AppScope
@@ -63,7 +60,7 @@ class ApexManager(
     private val rxBus: RxBus,
     private val preferences: Preferences,
     private val dateUtil: DateUtil,
-    private val apexBLE: ApexBLE,
+    private val apexBLE: ApexBleTransport,
     private val pumpState: ApexPumpState,
     private val trace: ApexTrace,
     private val connection: ApexConnection,
@@ -75,8 +72,8 @@ class ApexManager(
         exchange.frameSink = this
     }
 
-    /** Profiles collected from the current read, keyed by pump profile index. */
-    private val collectedProfiles = HashMap<Int, DoubleArray>()
+    /** Where the basal profile frames go, see [ApexBasalProfiles]; set by it. */
+    @Volatile var basalProfileSink: ApexBasalProfiles.Sink? = null
 
     /** True while the pump will not take another command, see [ApexExchange.isBusy]. Connecting is not busy: that breaks AAPS's keepalive. */
     val isBusy: Boolean get() = exchange.isBusy
@@ -144,96 +141,6 @@ class ApexManager(
         if (finished != null) aapsLogger.debug(LTag.PUMPCOMM, "Apex: last finished temporary basal ${finished.amountAsked} since key ${finished.startClockSeconds}, ${finished.resultText} at key ${finished.endClockSeconds}")
         else aapsLogger.debug(LTag.PUMPCOMM, "Apex: no temporary basal has finished since the pump was reset")
         return ApexFinishedTbrAnswer(finished)
-    }
-
-    /**
-     * Read the stored basal profiles; true when at least one came. The pump can send fewer than it
-     * declares, so the read ends when the pump goes quiet and what arrived is kept.
-     */
-    fun readBasalProfiles(): Boolean {
-        synchronized(collectedProfiles) { collectedProfiles.clear() }
-        val isProfile = { frame: ApexResponseFrame ->
-            frame.frameId == ApexProtocol.MODE_HISTORY && frame.objectType == ApexProtocol.ReadOpcode.BASAL_PROFILES
-        }
-        // A burst is asked again here, not in the exchange: a silent read counts as one of the reads, see ReadAgain.
-        val answered = ReadRule.untilAnswered { ask ->
-            exchange.exchange(
-                "read 0x%02X, ask $ask of ${ReadRule.READS}".format(ApexProtocol.ReadOpcode.BASAL_PROFILES),
-                match = {
-                    isProfile(it) &&
-                        synchronized(collectedProfiles) { collectedProfiles.size >= it.recordCount && it.recordCount > 0 }
-                },
-                burstOf = isProfile
-            ) {
-                exchange.sendRead(ApexProtocol.ReadOpcode.BASAL_PROFILES)
-            }
-        }
-        if (!answered) return false
-        return publishProfiles()
-    }
-
-    /** Hand the profiles that came to [pumpState]; a profile not sent stays an empty slot, so an index keeps its slot. */
-    private fun publishProfiles(): Boolean {
-        val profiles = synchronized(collectedProfiles) { HashMap(collectedProfiles) }
-        if (profiles.isEmpty()) {
-            aapsLogger.error(LTag.PUMPCOMM, "Apex: the pump sent no basal profiles")
-            return false
-        }
-        val count = maxOf(profiles.keys.max() + 1, ApexProtocol.PROFILE_COUNT)
-        pumpState.profiles = ApexPumpState.Profiles(Array(count) { index -> profiles[index] ?: DoubleArray(ApexProtocol.BASAL_SLOTS) })
-        pumpState.lastConnection = dateUtil.now()
-        aapsLogger.debug(LTag.PUMPCOMM, "Apex: ${profiles.size} basal profile(s) read of $count slots")
-        return true
-    }
-
-    // Basal profile
-
-    /**
-     * Put [rates] into the driver's profile slot and prove it took: the slot made active, the same
-     * rates read back.
-     *
-     * @return null on success, else what did not match
-     */
-    fun writeBasalProfile(rates: DoubleArray): String? {
-        require(rates.size == ApexProtocol.BASAL_SLOTS) { "expected ${ApexProtocol.BASAL_SLOTS} rates" }
-
-        val card = readStatus() ?: return "pump did not report its status"
-
-        val target = ApexConst.DRIVER_PROFILE_INDEX
-        if (card.status.activeProfileIndex != target) {
-            aapsLogger.debug(
-                LTag.PUMP,
-                "Apex: pump is on profile ${card.status.activeProfileIndex}, selecting $target before writing"
-            )
-            if (!switchToProfile(target)) {
-                return "pump stayed on profile ${pumpState.activeProfileIndex} instead of $target"
-            }
-        }
-
-        if (exchange.sendControlAndWait(ApexProtocol.ControlOpcode.WRITE_BASAL_PROFILE, ApexPayload.basalProfile(rates)) != ApexAnswer.ACCEPTED) {
-            return "pump did not acknowledge the basal profile"
-        }
-
-        // Read back, a few times: the stored profile follows the acknowledgement with a delay.
-        var lastProblem = "pump did not return the basal profiles"
-        val awaited = AwaitResult.until(
-            ApexConst.EFFECT_POLL_ATTEMPTS, ApexConst.EFFECT_POLL_INTERVAL_MS, silenceEnds = false,
-            read = {
-                if (!readBasalProfiles()) null
-                else pumpState.profiles?.rates?.getOrNull(target).also { if (it == null) lastProblem = "pump did not return profile $target" }
-            },
-            took = { stored ->
-                val differing = ApexPumpState.differingSlots(rates, stored)
-                if (differing.isNotEmpty()) {
-                    lastProblem = "pump stored different rates: " + differing.joinToString(", ", limit = 5) {
-                        "${ApexPumpState.slotLabel(it)} wanted ${rates[it]} got ${stored[it]}"
-                    }
-                    aapsLogger.debug(LTag.PUMP, "Apex: read back does not match yet, $lastProblem")
-                }
-                differing.isEmpty()
-            }
-        )
-        return if (awaited.took) null else lastProblem
     }
 
     /** Read the recent boluses, as the pump answers. An answer the pump spoilt is read again, see `ReadAgain`. */
@@ -322,23 +229,6 @@ class ApexManager(
         return ApexJournalAnswer(decoded, count, lost)
     }
 
-    /** Make [index] the active profile and confirm it from the status, which follows the acknowledgement with a delay. */
-    fun switchToProfile(index: Int): Boolean {
-        if (exchange.sendControlAndWait(ApexProtocol.ControlOpcode.SWITCH_PROFILE, byteArrayOf(index.toByte())) != ApexAnswer.ACCEPTED) {
-            aapsLogger.error(LTag.PUMP, "Apex: no acknowledgement for selecting profile $index")
-            return false
-        }
-        val awaited = AwaitResult.until(
-            ApexConst.EFFECT_POLL_ATTEMPTS, ApexConst.EFFECT_POLL_INTERVAL_MS, silenceEnds = false,
-            read = { readStatus() },
-            took = { card ->
-                (card.status.activeProfileIndex == index).also { if (!it) aapsLogger.debug(LTag.PUMP, "Apex: waiting for profile $index, pump reports ${card.status.activeProfileIndex}") }
-            }
-        )
-        if (awaited.took) aapsLogger.debug(LTag.PUMP, "Apex: profile $index active")
-        return awaited.took
-    }
-
     // Clock
 
     /**
@@ -373,36 +263,33 @@ class ApexManager(
     // Settings
 
     /**
-     * Replace the pump's Bluetooth password; the acknowledgement is all the confirmation there is. The
-     * caller stores the new value before the link, which the pump drops after a change, comes back.
+     * Replace the pump's Bluetooth password; the answer is all the confirmation there is, the pump never
+     * tells its password. The caller stores what to present before the link, which the pump drops after
+     * a change, comes back.
      *
-     * @return null on success, else what went wrong
+     * @throws IllegalArgumentException if [value] cannot be set, see [ApexBtPassword.isSettable]
      */
-    fun setBtPassword(value: Int): ApexFailure? {
-        if (!ApexBtPassword.isSettable(value)) return ApexFailure("out of range")
-        return when (exchange.sendControlAndWait(ApexProtocol.ControlOpcode.SET_BT_PASSWORD, ApexBtPassword.changePayload(value))) {
-            ApexAnswer.REFUSED  -> ApexFailure("the pump refused the new password")
-            ApexAnswer.NONE     -> ApexFailure("the pump did not acknowledge the new password")
-            ApexAnswer.ACCEPTED -> null
-        }
-    }
+    fun setBtPassword(value: Int): ApexAnswer =
+        exchange.sendControlAndWait(ApexProtocol.ControlOpcode.SET_BT_PASSWORD, ApexBtPassword.changePayload(value))
 
     /**
      * Write the whole settings block [wanted], built from what the pump last reported, and prove it
      * from the status, see [ApexSettings.mirroredFieldsMatch].
      *
+     * A write whose answer was lost is not a refusal: the pump may have taken it. The status decides
+     * then too, so a lost answer is not reported as a failure when the pump shows the new settings.
+     *
      * @return null on success, else what did not match
      */
     fun writeSettings(wanted: ApexSettings): ApexFailure? {
-        when (exchange.sendControlAndWait(ApexProtocol.ControlOpcode.WRITE_SETTINGS, wanted.toPayload())) {
-            ApexAnswer.REFUSED  -> return ApexFailure("the pump refused the settings")
-            ApexAnswer.NONE     -> return ApexFailure("the pump did not acknowledge the settings")
-            ApexAnswer.ACCEPTED -> Unit
-        }
-        // Remembered only once accepted: a refused write sets nothing.
-        preferences.put(ApexIntNonKey.AlarmDuration, wanted.alarmDuration)
+        val answer = exchange.sendControlAndWait(ApexProtocol.ControlOpcode.WRITE_SETTINGS, wanted.toPayload())
+        if (answer == ApexAnswer.REFUSED) return ApexFailure("the pump refused the settings")
+        // The alarm duration is not in the status: kept once the pump accepted the write, or once
+        // the status shows the rest of the write after a lost answer.
+        if (answer == ApexAnswer.ACCEPTED) preferences.put(ApexIntNonKey.AlarmDuration, wanted.alarmDuration)
+        else aapsLogger.warn(LTag.PUMP, "Apex: the settings write was not answered, the status decides whether the pump took it")
 
-        var lastProblem = "the pump did not report its settings back"
+        var lastProblem = if (answer == ApexAnswer.ACCEPTED) "the pump did not report its settings back" else "the pump did not acknowledge the settings"
         val awaited = AwaitResult.until(
             ApexConst.EFFECT_POLL_ATTEMPTS, ApexConst.EFFECT_POLL_INTERVAL_MS, silenceEnds = false,
             read = { readStatus()?.settings },
@@ -415,6 +302,7 @@ class ApexManager(
                 }
             }
         )
+        if (awaited.took && answer != ApexAnswer.ACCEPTED) preferences.put(ApexIntNonKey.AlarmDuration, wanted.alarmDuration)
         return if (awaited.took) null else ApexFailure(lastProblem)
     }
 
@@ -461,15 +349,14 @@ class ApexManager(
 
     override fun onLinkUp() {
         heartbeatPeriodSent = null
-        synchronized(collectedProfiles) { collectedProfiles.clear() }
+        basalProfileSink?.onLinkUp()
         // A different pump inherits nothing of what was read from the last one.
         val serial = preferences.get(ApexStringKey.ApexSerialNumber)
-        if (pumpState.serialNumber.isNotEmpty() && pumpState.serialNumber != serial) {
+        val was = pumpState.serialNumber
+        if (pumpState.follow(serial)) {
             aapsLogger.debug(LTag.PUMP, "Apex: a different pump answered, forgetting what was known of the last one")
-            trace.event(ApexTraceCat.SESS, "pump_changed", "was" to pumpState.serialNumber, "now" to serial)
-            pumpState.reset()
+            trace.event(ApexTraceCat.SESS, "pump_changed", "was" to was, "now" to serial)
         }
-        pumpState.serialNumber = serial
     }
 
     override fun onFrame(frame: ApexResponseFrame) {
@@ -498,7 +385,7 @@ class ApexManager(
         }
         when (frame.objectType) {
             ApexProtocol.ReadOpcode.STATUS_V1      -> handleStatusV1(frame)
-            ApexProtocol.ReadOpcode.BASAL_PROFILES -> handleBasalProfile(frame)
+            ApexProtocol.ReadOpcode.BASAL_PROFILES -> basalProfileSink?.onFrame(frame)
 
             ApexProtocol.ReadOpcode.VERSION        ->
                 ApexVersion.decode(frame)?.let {
@@ -548,19 +435,4 @@ class ApexManager(
         )
         rxBus.send(EventApexPumpDataChanged())
     }
-
-    private fun handleBasalProfile(frame: ApexResponseFrame) {
-        val profile = ApexBasalProfile.decode(frame)
-        if (profile == null) {
-            aapsLogger.error(LTag.PUMPCOMM, "Apex: malformed basal profile frame, size ${frame.raw.size}")
-            return
-        }
-        synchronized(collectedProfiles) { collectedProfiles[profile.index] = profile.rates }
-        aapsLogger.debug(
-            LTag.PUMPCOMM,
-            "Apex: profile ${profile.index} of ${frame.recordCount}, ${profile.dailyUnits} U/day"
-        )
-        // Kept by readBasalProfiles, which knows when the answer is over.
-    }
-
 }

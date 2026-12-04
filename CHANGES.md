@@ -1,3 +1,53 @@
+# Changes: v4 from 2026.11.29.1 to 2026.12.02.2
+
+## AAPS 4.0.1
+
+- **The driver is built on AAPS 4.0.1**, not 4.0.0. AAPS 4.0.1 changed parts the driver uses, so
+  it does not build on 4.0.0 any more. Take the tag `4.0.1` and **apply the new patch**
+  `aaps-4.0.1-registration.patch`; the patch for 4.0.0 is gone.
+- Until the pump is read, the reservoir is unknown in AAPS, not 0. A 0 now means an empty
+  reservoir for Nightscout, the watch and automations.
+
+## Alarms and stops on the pump
+
+- **A pump alarm is a red alarm card in AAPS**, with the names of the alarms. Under an alarm the
+  pump gives no insulin until the alarm is cleared on the pump. The card goes when the alarm is
+  cleared, when the pump is removed, or when the driver stops.
+- **A stop on the pump, or an alarm, is written in AAPS** as a 0 U/h temporary basal of type
+  "pump suspended". Before, in the normal mode nothing was written, and AAPS counted basal the pump did not
+  give.
+  The row is 30 minutes long, and each heartbeat that sees the pump stopped makes it longer. The
+  heartbeat after the pump gives again ends it. With no link it ends by itself, so AAPS does not
+  count less insulin than went in.
+
+## Link and settings
+
+- **Removing the pump** ends its rows that still run in AAPS. The user is told that the pump
+  itself is not stopped. Leaving the screen no longer cuts the removal.
+- **A settings write whose answer was lost** is decided by the pump's status, not reported as
+  failed at once.
+- **A password change whose answer was lost** keeps the pump reachable. The pump may hold the new
+  password or still the old one. The driver keeps both and tries each one once at the next link,
+  and tells the user the change was not answered. Before, a pump that had taken the new password
+  refused every link.
+- **A driver restart** (for example after a settings import) starts over as an app start does.
+  Before, the next heartbeat was compared with the picture of the run before.
+- The Bluetooth link goes through the shared AAPS Bluetooth transport. Nothing changes for the
+  user.
+
+## Tests
+
+- **A pump emulator for tests**, module `pump/apex/emulator`: a pump on the computer, made from the
+  protocol description, that answers the driver as the pump does. The driver's scenario tests run against it:
+  bolus, temporary basal, stop and alarm, profile write, pump clock, the app killed during a
+  bolus, lost commands and lost answers. The new patch adds it to `settings.gradle`. AAPS puts
+  every pump module into the app, the emulators of other pumps too, so this one is there as well;
+  the driver does not use it.
+
+## Code
+
+- The screen and the basal profiles are split into smaller files. No change of behaviour.
+
 # Changes: v4 from 2026.11.28.3 to 2026.11.29.1
 
 ## Daily totals
@@ -245,6 +295,56 @@ The branch `main` holds the v4 driver.
 - While extended boluses are allowed on the pump, the driver takes no command.
 
 ---
+
+# Изменения: v4 с 2026.11.29.1 до 2026.12.02.2
+
+## AAPS 4.0.1
+
+- **Драйвер собирается на AAPS 4.0.1**, а не на 4.0.0. В 4.0.1 изменились части AAPS, которыми
+  пользуется драйвер, поэтому на 4.0.0 он больше не собирается. Возьмите тег `4.0.1` и
+  **наложите новый патч** `aaps-4.0.1-registration.patch`; патча для 4.0.0 больше нет.
+- Пока помпа не прочитана, резервуар в AAPS неизвестен, а не равен 0. Теперь 0 значит пустой
+  резервуар для Nightscout, часов и автоматизаций.
+
+## Тревоги и остановка помпы
+
+- **Тревога помпы — красная карточка тревоги в AAPS** с названиями тревог. Под тревогой помпа
+  не подаёт инсулин, пока тревогу не снимут на помпе. Карточка уходит, когда тревогу сняли, когда
+  помпу удалили из AAPS или когда драйвер остановлен.
+- **Остановка на помпе или тревога записывается в AAPS** временным базалом 0 Ед/ч с типом
+  «помпа остановлена». Раньше в обычном режиме не писалось ничего, и AAPS считал базал, которого помпа не
+  подавала.
+  Строка длиной 30 минут, и каждый пульс, на котором помпа стоит, её продлевает. Пульс после
+  того, как помпа снова подаёт, её закрывает. Без связи строка кончается сама, чтобы AAPS не
+  считал инсулина меньше, чем вошло.
+
+## Связь и настройки
+
+- **Удаление помпы** закрывает её строки, которые ещё идут в AAPS. Пользователю говорится, что
+  сама помпа не остановлена. Уход с экрана больше не обрывает удаление.
+- **Запись настроек, ответ на которую потерялся**, решается по статусу помпы, а не считается
+  сразу неудачной.
+- **Смена пароля, ответ на которую потерялся**, больше не отрезает помпу. Помпа может держать
+  новый пароль или ещё старый. Драйвер хранит оба, при следующем подключении пробует каждый по
+  разу и говорит пользователю, что ответа на смену не было. Раньше помпа, принявшая новый пароль,
+  отказывала в каждом подключении.
+- **Перезапуск драйвера** (например, после импорта настроек) начинает всё заново, как запуск
+  приложения. Раньше следующий пульс сравнивался с картиной прошлого запуска.
+- Связь по Bluetooth идёт через общий транспорт Bluetooth из AAPS. Для пользователя ничего не
+  меняется.
+
+## Тесты
+
+- **Эмулятор помпы для тестов**, модуль `pump/apex/emulator`: помпа на компьютере, сделанная по
+  описанию протокола, которая отвечает драйверу так же, как помпа. На нём идут сценарии драйвера: болюс, временный
+  базал, остановка и тревога, запись профиля, часы помпы, приложение, убитое во время болюса,
+  потерянные команды и ответы. Новый патч добавляет его в `settings.gradle`. AAPS кладёт в
+  приложение все модули помп, эмуляторы других помп тоже, поэтому и этот попадает туда; драйвер
+  им не пользуется.
+
+## Код
+
+- Экран и базальные профили разделены на файлы поменьше. Поведение не изменилось.
 
 # Изменения: v4 с 2026.11.28.3 до 2026.11.29.1
 

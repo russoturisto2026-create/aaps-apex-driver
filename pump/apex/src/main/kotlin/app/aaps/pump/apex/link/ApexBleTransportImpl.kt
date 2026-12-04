@@ -17,6 +17,10 @@ import android.content.IntentFilter
 import android.os.Build
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.pump.ble.BleAdapter
+import app.aaps.core.interfaces.pump.ble.BleGatt
+import app.aaps.core.interfaces.pump.ble.BleTransportListener
+import app.aaps.core.interfaces.pump.ble.PairingState
 import app.aaps.pump.apex.pulse.HeartbeatOverdue
 import app.aaps.pump.apex.trace.ApexTrace
 import app.aaps.pump.apex.trace.ApexTraceCat
@@ -28,10 +32,13 @@ import java.util.concurrent.TimeUnit
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The Bluetooth link to the pump: connects, sets the link up, presents the Bluetooth password and
- * passes bytes both ways; it knows nothing of frames.
+ * The Bluetooth link to the pump on the phone's Bluetooth, see [ApexBleTransport]: connects, sets the
+ * link up, presents the Bluetooth password and passes bytes both ways; it knows nothing of frames.
  *
  * Setting up is a chain of steps, each started by the callback of the one before: MTU, discovery,
  * the authorisation subscription, the password, the data subscription. Where the link is in that
@@ -54,11 +61,25 @@ import dev.zacsweers.metro.SingleIn
 @SuppressLint("MissingPermission")
 @SingleIn(AppScope::class)
 @Inject
-class ApexBLE(
+class ApexBleTransportImpl(
     private val aapsLogger: AAPSLogger,
     private val context: Context,
-    private val trace: ApexTrace
-) {
+    private val trace: ApexTrace,
+    override val scanner: ApexBleScanner
+) : ApexBleTransport {
+
+    override val adapter: BleAdapter = ApexBleAdapter(context, aapsLogger)
+    override val gatt: BleGatt = ApexBleGatt(this)
+
+    private val _pairingState = MutableStateFlow(PairingState())
+    override val pairingState: StateFlow<PairingState> = _pairingState.asStateFlow()
+
+    override fun updatePairingState(state: PairingState) {
+        _pairingState.value = state
+    }
+
+    /** Not used: the link tells the driver through [ApexBleCallback], see [ApexBleTransport]. */
+    override fun setListener(listener: BleTransportListener?) = Unit
 
     @Volatile private var callback: ApexBleCallback? = null
 
@@ -119,9 +140,8 @@ class ApexBLE(
     @Volatile private var lastHeardFromAt = 0L
 
     /** When the link came up, milliseconds, 0 while there is none: what the settle wait before the first request is counted from. */
-    @Volatile
-    var linkUpAtMs = 0L
-        private set
+    @Volatile private var linkUpAt = 0L
+    override val linkUpAtMs: Long get() = linkUpAt
 
     private val backoff = ApexBackoff()
 
@@ -134,7 +154,7 @@ class ApexBLE(
      * How long connecting is held off, milliseconds, 0 when it is allowed: a failed stack fails again at once,
      * and a link the driver has just let go of is still up on the radio for a moment.
      */
-    val backoffRemainingMs: Long get() = backoff.remainingMs
+    override val backoffRemainingMs: Long get() = backoff.remainingMs
 
     /** The Bluetooth password to present, `000000` when none is entered. */
     @Volatile private var password: String = ApexBtPassword.NONE
@@ -147,11 +167,11 @@ class ApexBLE(
 
     @Volatile private var writeSucceeded: Boolean = false
 
-    val isConnected: Boolean get() = state == LinkState.READY
+    override val isConnected: Boolean get() = state == LinkState.READY
 
-    val isConnecting: Boolean get() = state != LinkState.IDLE && state != LinkState.READY
+    override val isConnecting: Boolean get() = state != LinkState.IDLE && state != LinkState.READY
 
-    fun setCallback(callback: ApexBleCallback?) {
+    override fun setCallback(callback: ApexBleCallback?) {
         this.callback = callback
     }
 
@@ -180,7 +200,7 @@ class ApexBLE(
     }
 
     /** The password to present on the next link; blank or malformed is none, and `000000` is presented. */
-    fun setPassword(password: String?) {
+    override fun setPassword(password: String?) {
         this.password = password?.trim()?.takeIf { ApexBtPassword.isValid(it) } ?: ApexBtPassword.NONE
     }
 
@@ -188,20 +208,20 @@ class ApexBLE(
      * Whether the phone's Bluetooth is on. Off, some phones still let a link to the pump come up, and
      * then fail it at the first write: the caller tries no link while it is off.
      */
-    val isBluetoothOn: Boolean get() = bluetoothAdapter()?.isEnabled == true
+    override val isBluetoothOn: Boolean get() = bluetoothAdapter()?.isEnabled == true
 
     /** Whether the phone has Bluetooth at all. */
-    val hasBluetooth: Boolean get() = bluetoothAdapter() != null
+    override val hasBluetooth: Boolean get() = bluetoothAdapter() != null
 
     /** Whether [address] is a Bluetooth address a link can be asked for. */
-    fun isValidAddress(address: String): Boolean = BluetoothAdapter.checkBluetoothAddress(address)
+    override fun isValidAddress(address: String): Boolean = BluetoothAdapter.checkBluetoothAddress(address)
 
     /**
      * Ask for a link. Whether to ask at all, and when, is decided by the caller, see [ApexConnection.connect].
      *
      * @return false when the address is unusable or Bluetooth is not available
      */
-    fun connect(address: String): Boolean {
+    override fun connect(address: String): Boolean {
         if (state != LinkState.IDLE) {
             aapsLogger.debug(LTag.PUMPBTCOMM, "Apex: connect ignored, already connected or connecting")
             trace.event(ApexTraceCat.BLE, "connect_skipped", "connected" to isConnected)
@@ -244,6 +264,12 @@ class ApexBLE(
         connectingSince = trace.now()
         trace.event(ApexTraceCat.BLE, "connecting")
         armWatchdog(link)
+        // Asked before the stack is: without the permission nothing of the device is touched, as after a refusal for it.
+        if (!ApexBleAdapter.canConnect(context)) {
+            aapsLogger.error(LTag.PUMPBTCOMM, "Apex: missing Bluetooth permission")
+            refused(link, "no permission")
+            return false
+        }
         val handed = try {
             connectGatt(link.callback)
         } catch (e: SecurityException) {
@@ -280,7 +306,7 @@ class ApexBLE(
         trace.event(ApexTraceCat.BLE, "backoff_set", "why" to reason, "answered" to true, "after" to backoff.failures, "ms" to wait)
     }
 
-    fun disconnect() {
+    override fun disconnect() {
         aapsLogger.debug(LTag.PUMPBTCOMM, "Apex: disconnect requested")
         trace.event(ApexTraceCat.BLE, "disconnect_requested", "connected" to isConnected)
         endConnection("requested")
@@ -326,7 +352,7 @@ class ApexBLE(
             current = null
             state = LinkState.IDLE
             readySince = 0L
-            linkUpAtMs = 0L
+            linkUpAt = 0L
             pendingWrite = writeDone
             // Set with the state: a connect that sees the link idle sees the wait too.
             wait = if (ending == Ending.NOT_STARTED) 0L
@@ -362,13 +388,13 @@ class ApexBLE(
     }
 
     /** What the pump's heartbeat starts, besides counting as a frame; set from above. */
-    @Volatile var onHeartbeat: (() -> Unit)? = null
+    @Volatile override var onHeartbeat: (() -> Unit)? = null
 
     /**
      * The pump's heartbeat; counted like any frame, and it starts [onHeartbeat]. It comes in the middle
      * of reading the frames: whatever goes wrong in [onHeartbeat] must not lose the frames after it.
      */
-    fun noteHeartbeat() {
+    override fun noteHeartbeat() {
         noteHeardFrom()
         try {
             onHeartbeat?.invoke()
@@ -382,7 +408,7 @@ class ApexBLE(
     }
 
     /** How long the pump has been silent, milliseconds, -1 when nothing has arrived yet. What to do about it is decided above. */
-    val quietForMs: Long get() = if (lastHeardFromAt == 0L) -1L else System.currentTimeMillis() - lastHeardFromAt
+    override val quietForMs: Long get() = if (lastHeardFromAt == 0L) -1L else System.currentTimeMillis() - lastHeardFromAt
 
     /**
      * Give up on a connection attempt that is going nowhere, long before the stack or the queue would.
@@ -431,7 +457,7 @@ class ApexBLE(
      *
      * @return false when there is no usable link, the write was refused, or it did not complete in time
      */
-    fun write(data: ByteArray): Boolean {
+    override fun write(data: ByteArray): Boolean {
         // The state first: a link seen ready has its client and characteristics set.
         val ready = state == LinkState.READY
         val link = current
@@ -564,7 +590,7 @@ class ApexBLE(
             if (!mine("state $newState")) return
             when (newState) {
                 BluetoothProfile.STATE_CONNECTED    -> {
-                    if (!advance(link, LinkState.CONNECTING, LinkState.LINK_UP) { linkUpAtMs = System.currentTimeMillis() }) {
+                    if (!advance(link, LinkState.CONNECTING, LinkState.LINK_UP) { linkUpAt = System.currentTimeMillis() }) {
                         aapsLogger.debug(
                             LTag.PUMPBTCOMM,
                             "Apex: connected again on a link already being set up, leaving it alone"

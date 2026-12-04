@@ -7,6 +7,7 @@ import app.aaps.pump.apex.ApexConst
 import app.aaps.pump.apex.aaps.AapsCarrier
 import app.aaps.pump.apex.aaps.AapsWrite
 import app.aaps.pump.apex.basal.BasalPeriodKeeper
+import app.aaps.pump.apex.basal.SuspendRow
 import app.aaps.pump.apex.bolus.BolusCells
 import app.aaps.pump.apex.bolus.BolusGate
 import app.aaps.pump.apex.bolus.BolusReconciliation
@@ -52,6 +53,7 @@ class Reconciliation(
     private val bolusReconciliation: BolusReconciliation,
     private val tbrReconciliation: TbrReconciliation,
     private val periodKeeper: BasalPeriodKeeper,
+    private val suspendRow: SuspendRow,
     private val runningBolus: RunningBolus,
     private val carrier: AapsCarrier,
     private val preferences: Preferences,
@@ -103,7 +105,10 @@ class Reconciliation(
         tbrReconciliation.settle(serial, picture.status, picture.tbr, offsetMs, ApexClock.minuteStart(picture.heartbeatAtMs))
         if (picture.boluses != null && checked == null) return notReconciled(picture, "journal_not_settled", refill)
         keep(serial, picture)
-        if (withPeriod) periodKeeper.onHeartbeat(serial, picture)
+        if (withPeriod) {
+            periodKeeper.onHeartbeat(serial, picture)
+            suspendRow.onHeartbeat(serial, picture.status, ApexClock.minuteStart(picture.heartbeatAtMs))
+        }
         trace.event(ApexTraceCat.STATE, "reconciliation", "state" to "succeeded", "at" to picture.heartbeatAtMs)
         return Result(picture, succeeded = true, told = refill + checked?.told.orEmpty())
     }

@@ -30,8 +30,13 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     testImplementation(project(":shared:tests"))
+    // The driver against its emulator on the JVM (T3): the emulator depends on the driver, only the tests use it.
+    testImplementation(project(":pump:apex:emulator"))
     testImplementation(libs.kotlinx.coroutines.test)
+    // The shared Bluetooth transport contract runs on Robolectric, a JUnit 4 runner.
+    testImplementation(libs.org.robolectric)
+    testRuntimeOnly(libs.org.junit.vintage.engine)
 
-    implementation(libs.androidx.ui.tooling.preview)
-    debugImplementation(libs.androidx.ui.tooling)
+    implementation(libs.jetbrains.compose.ui.tooling.preview)
+    debugImplementation(libs.jetbrains.compose.ui.tooling)
 }

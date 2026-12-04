@@ -34,6 +34,11 @@ class StartTries(
         if (failed == TOLD_AFTER) notificationManager.post(NotificationId.PUMP_WARNING, rh.gs(R.string.apex_start_not_passed, failed), level = NotificationLevel.URGENT)
     }
 
+    /** The driver stopped: the next start counts its own tries. */
+    fun forgetRun() {
+        failed = 0
+    }
+
     /** The start succeeded. */
     fun done() {
         if (failed >= TOLD_AFTER) notificationManager.dismiss(NotificationId.PUMP_WARNING)

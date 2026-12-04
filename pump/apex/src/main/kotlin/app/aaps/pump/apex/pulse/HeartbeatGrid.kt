@@ -43,6 +43,12 @@ class HeartbeatGrid(
     /** Heartbeats that did not land where they should have; the grid is left alone after [GIVE_UP_AFTER]. */
     @Volatile private var misses = 0
 
+    /** The driver stopped: the next start looks at the grid afresh. */
+    fun forgetRun() {
+        moving = false
+        misses = 0
+    }
+
     /** A heartbeat came at [heartbeatAtMs]: the step the grid needs now, if any. */
     fun onHeartbeat(heartbeatAtMs: Long) {
         val period = manager.heartbeatPeriodMinutes()

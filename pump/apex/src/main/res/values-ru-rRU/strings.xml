@@ -24,6 +24,7 @@
     <string name="apex_scanner_change_password_summary">Позволяет установить новый пароль для соединения с помпой. Пароль выбирается случайно и виден на экране состояния помпы как B/P.</string>
     <string name="apex_scanner_changing_password">Записываем новый пароль…</string>
     <string name="apex_password_changed">Apex: у помпы новый пароль Bluetooth. Он виден на экране состояния помпы как B/P.</string>
+    <string name="apex_password_unconfirmed">Apex: помпа не ответила на смену пароля. При следующем подключении AAPS попробует новый пароль, затем старый.</string>
     <string name="apex_password_unsupported">Apex: этой помпе нельзя задать пароль Bluetooth, менять нечего.</string>
     <string name="apex_password_change_failed">Apex: пароль не изменён: %1$s.</string>
     <string name="apex_scanner_connecting">Подключаемся к %1$s…</string>
@@ -33,6 +34,7 @@
     <string name="apex_scanner_failed">Помпа не ответила: %1$s. Ничего не сохранено.</string>
     <string name="apex_scanner_not_found">Помпа %1$s рядом не найдена. Поднесите её ближе, включите экран и снова нажмите «Найти».</string>
     <string name="apex_scanner_disconnected">Помпа отключена, её серийный номер и пароль удалены</string>
+    <string name="apex_removed_not_stopped">Помпа удалена из AAPS, но не остановлена: она продолжает подавать свой базал, а AAPS его больше не учитывает. Снимите помпу.</string>
     <string name="apex_scanner_bolus_running">Идёт болюс. Отключите помпу, когда он закончится.</string>
     <string name="apex_scanner_find">Найти</string>
     <string name="apex_scanner_searching">Поиск…</string>
@@ -81,6 +83,14 @@
     <string name="apex_link_disconnected">нет</string>
     <string name="apex_state_running">работает</string>
     <string name="apex_state_stopped">остановлена</string>
+    <string name="apex_pump_alarm">Apex: тревога помпы: %1$s. Помпа не подаёт инсулин, пока тревогу не снимут на самой помпе.</string>
+    <string name="apex_alarm_low_battery">низкий заряд батареи</string>
+    <string name="apex_alarm_glucose">пора измерить глюкозу</string>
+    <string name="apex_alarm_button">ошибка кнопки</string>
+    <string name="apex_alarm_occlusion">нет подачи (окклюзия)</string>
+    <string name="apex_alarm_reservoir_empty">резервуар пуст</string>
+    <string name="apex_alarm_daily_limit">достигнут суточный лимит</string>
+    <string name="apex_alarm_code">код %1$d</string>
     <string name="apex_state_alarm">тревога, проверьте помпу</string>
     <string name="apex_state_locked">заблокирована</string>
     <string name="apex_address_title">Адрес Bluetooth помпы</string>

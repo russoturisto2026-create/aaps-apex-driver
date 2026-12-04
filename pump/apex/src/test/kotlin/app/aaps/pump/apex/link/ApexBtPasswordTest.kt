@@ -42,4 +42,21 @@ class ApexBtPasswordTest {
     fun `a password is shown the way the pump shows it`() {
         assertThat(ApexBtPassword.format(123)).isEqualTo("000123")
     }
+
+    @Test
+    fun `after a lost answer the readings of the new password and then the old one are tried, each once`() {
+        var stored = ApexBtPassword.alternates("188992", "424242")
+        val second = ApexBtPassword.nextAlternate(stored, current = "123456")!!
+        assertThat(second.first).isEqualTo("188992")
+        stored = second.second
+        val third = ApexBtPassword.nextAlternate(stored, current = second.first)!!
+        assertThat(third.first).isEqualTo("424242")
+        assertThat(ApexBtPassword.nextAlternate(third.second, current = third.first)).isNull()
+    }
+
+    @Test
+    fun `the password just refused is not tried again, and nothing stored is nothing to try`() {
+        assertThat(ApexBtPassword.nextAlternate(ApexBtPassword.alternates("123456"), current = "123456")).isNull()
+        assertThat(ApexBtPassword.nextAlternate("", current = "123456")).isNull()
+    }
 }

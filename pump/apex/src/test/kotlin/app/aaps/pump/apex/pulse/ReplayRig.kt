@@ -16,6 +16,7 @@ import app.aaps.pump.apex.aaps.AapsCarrier
 import app.aaps.pump.apex.aaps.AapsToday
 import app.aaps.pump.apex.aaps.AapsWrite
 import app.aaps.pump.apex.basal.BasalPeriodKeeper
+import app.aaps.pump.apex.basal.SuspendRow
 import app.aaps.pump.apex.basal.ExactBasalMode
 import app.aaps.pump.apex.bolus.BolusReconciliation
 import app.aaps.pump.apex.store.ClockOffset
@@ -147,11 +148,11 @@ class ReplayRig(
         }
         val reconciliation = Reconciliation(
             log, store, BolusReconciliation(log, store, manager, reader, carrier, orderedToday, preferences, pumpState, trace), TbrReconciliation(log, store, carrier, trace),
-            keeper, runningBolus, carrier, preferences, trace
+            keeper, SuspendRow(log, persistence, carrier, trace), runningBolus, carrier, preferences, trace
         )
         tick = HeartbeatTick(
             log, reader, HeartbeatGrid(log, manager, trace), manager, pumpState, pumpClock, reconciliation,
-            mock<TbrCommand>(), mock<ApexLimits>(), PictureReport(log, mock<RxBus>(), store, pumpState, pumpClock, trace), CodeFault(log, mock(), mock()), StartTries(log, mock(), mock())
+            mock<TbrCommand>(), mock<ApexLimits>(), PictureReport(log, mock<RxBus>(), store, pumpState, pumpClock, trace, mock<PumpAlarmCard>()), CodeFault(log, mock(), mock()), StartTries(log, mock(), mock())
         )
     }
 

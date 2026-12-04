@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.SharedFlow
 /**
  * Finding the pump, and nothing else.
  *
- * Separate from [ApexBLE], which is about talking to a pump already chosen: this one only ever
+ * Separate from [ApexBleTransportImpl], which is about talking to a pump already chosen: this one only ever
  * reports what is advertising nearby, and it is the screen that decides which of those is the pump
  * the user meant. Scanning while connected is what a driver should not do, and one class holding
  * both would invite it.
@@ -67,6 +67,10 @@ class ApexBleScanner(
     @SuppressLint("MissingPermission")
     override fun startScan() {
         if (scanning) return
+        if (!ApexBleAdapter.canScan(context)) {
+            aapsLogger.error(LTag.PUMPBTCOMM, "Apex: no permission to scan for Bluetooth devices")
+            return
+        }
         val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner ?: run {
             aapsLogger.error(LTag.PUMPBTCOMM, "Apex: no Bluetooth to scan with")
             return

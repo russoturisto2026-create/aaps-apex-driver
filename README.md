@@ -39,10 +39,15 @@ made in the normal mode and in the exact mode.
 
 ## How to build
 
-The repository holds only the driver. Take AAPS at the tag `4.0.0`, copy the folder `pump/apex`
-into it and apply `aaps-4.0.0-registration.patch` with `git apply`.
+The repository holds only the driver. Take AAPS at the tag `4.0.1`, copy the folder `pump/apex`
+into it and apply `aaps-4.0.1-registration.patch` with `git apply`.
 
 The full list of changes is in `CHANGES.md`. The terms of use are in `DISCLAIMER.md`.
+
+## License
+
+The driver is free software under the GNU Affero General Public License v3.0, the same
+license as AAPS. The text is in `LICENSE.txt`.
 
 ---
 
@@ -86,7 +91,12 @@ The full list of changes is in `CHANGES.md`. The terms of use are in `DISCLAIMER
 
 ## Как собрать
 
-В репозитории только драйвер. Возьмите AAPS с тегом `4.0.0`, скопируйте в него папку `pump/apex` и
-наложите `aaps-4.0.0-registration.patch` командой `git apply`.
+В репозитории только драйвер. Возьмите AAPS с тегом `4.0.1`, скопируйте в него папку `pump/apex` и
+наложите `aaps-4.0.1-registration.patch` командой `git apply`.
 
 Подробный список изменений — в `CHANGES.md`. Условия использования — в `DISCLAIMER.md`.
+
+## Лицензия
+
+Драйвер — свободная программа под лицензией GNU Affero General Public License v3.0, той же,
+что у AAPS. Текст лицензии — в `LICENSE.txt`.

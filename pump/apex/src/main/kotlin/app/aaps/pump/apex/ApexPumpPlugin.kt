@@ -52,6 +52,7 @@ import app.aaps.pump.apex.keys.ApexIntKey
 import app.aaps.pump.apex.keys.ApexIntNonKey
 import app.aaps.pump.apex.keys.ApexStringKey
 import app.aaps.pump.apex.link.ApexConnection
+import app.aaps.pump.apex.manager.ApexBasalProfiles
 import app.aaps.pump.apex.manager.ApexManager
 import app.aaps.pump.apex.pulse.ApexHeartbeatTick
 import app.aaps.pump.apex.pulse.ApexLinkSetup
@@ -100,6 +101,7 @@ class ApexPumpPlugin(
     notificationManager: NotificationManager,
     private val pumpState: ApexPumpState,
     private val manager: ApexManager,
+    private val basalProfiles: ApexBasalProfiles,
     private val connection: ApexConnection,
     private val database: ApexDatabase,
     private val heartbeatTick: HeartbeatTick,
@@ -145,7 +147,8 @@ class ApexPumpPlugin(
     override suspend fun onStart() {
         super.onStart()
         aapsLogger.debug(LTag.PUMP, "Apex: driver version ${ApexConst.DRIVER_VERSION}")
-        if (pumpState.serialNumber.isEmpty()) pumpState.serialNumber = preferences.get(ApexStringKey.ApexSerialNumber)
+        // The pump is the one in the settings, also after a settings import put another one there.
+        pumpState.follow(preferences.get(ApexStringKey.ApexSerialNumber))
         connection.askOnHeartbeat = { onHeartbeat() }
         // A new link is set up once, in its turn on the queue, before the first heartbeat is answered.
         linkWatch = rxBus.toFlow(EventPumpStatusChanged::class)
@@ -167,6 +170,12 @@ class ApexPumpPlugin(
         beatWatch?.cancel()
         beatWatch = null
         connection.askOnHeartbeat = null
+        // Nothing of this run is trusted by the next start: the link is closed and what was read is
+        // dropped, as at an app start. The next start reads the pump again, as the settings say.
+        connection.disconnect(STOPPED_REASON)
+        pumpState.reset()
+        linkSetup.forgetRun()
+        heartbeatTick.forgetRun()
         super.onStop()
     }
 
@@ -252,7 +261,7 @@ class ApexPumpPlugin(
     override val lastBolusTime: StateFlow<Long?> = MutableStateFlow<Long?>(null).asStateFlow()
     override val lastBolusAmount: StateFlow<PumpInsulin?> = MutableStateFlow<PumpInsulin?>(null).asStateFlow()
     override val baseBasalRate: PumpRate get() = PumpRate(pumpState.scheduledBasalRate)
-    override val reservoirLevel: StateFlow<PumpInsulin> = pumpState.statusCardFlow.mapState { PumpInsulin(it?.status?.reservoirUnits ?: 0.0) }
+    override val reservoirLevel: StateFlow<PumpInsulin?> = pumpState.statusCardFlow.mapState { card -> card?.status?.reservoirUnits?.let { PumpInsulin(it) } }
     override val batteryLevel: StateFlow<Int?> = pumpState.batteryPercentFlow
     override fun serialNumber(): String = pumpState.serialNumber.ifEmpty { preferences.get(ApexStringKey.ApexSerialNumber) }
 
@@ -315,7 +324,7 @@ class ApexPumpPlugin(
     override suspend fun setNewBasalProfile(profile: PumpProfile): PumpEnactResult {
         if (!connection.isConnected) return failed(rh.gs(R.string.apex_not_connected))
         val rates = ApexPumpState.buildBasalSlots(profile) { PumpType.APEX.determineCorrectBasalSize(it) }
-        val failure = manager.writeBasalProfile(rates)
+        val failure = basalProfiles.writeBasalProfile(rates)
         return if (failure == null) {
             pumpEnactResultProvider().success(true).enacted(true)
         } else {
@@ -338,6 +347,11 @@ class ApexPumpPlugin(
     override fun canHandleDST(): Boolean = true
 
     private fun failed(comment: String): PumpEnactResult = pumpEnactResultProvider().success(false).enacted(false).comment(comment)
+
+    private companion object {
+
+        const val STOPPED_REASON = "driver stopped"
+    }
 
     // Settings
 

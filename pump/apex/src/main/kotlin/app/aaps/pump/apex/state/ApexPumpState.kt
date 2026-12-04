@@ -169,6 +169,20 @@ class ApexPumpState() {
      */
     class ReconcilePoint(val atMs: Long, val fromMs: Long?, val dayBolusUnits: Double?, val dayBasalUnits: Double?)
 
+    /**
+     * The pump is the one with [serial], as the settings say. When another pump was known, all read
+     * of it is dropped first.
+     *
+     * @return true when another pump was known
+     */
+    fun follow(serial: String): Boolean {
+        if (serialNumber == serial) return false
+        val other = serialNumber.isNotEmpty()
+        if (other) reset()
+        serialNumber = serial
+        return other
+    }
+
     /** Forget what was known of the pump: another pump, or this one paired afresh. */
     fun reset() {
         serialNumber = ""
@@ -179,6 +193,7 @@ class ApexPumpState() {
         _statusV2.value = null
         updateBattery()
         profiles = null
+        version = null
         lastConnection = 0L
     }
 

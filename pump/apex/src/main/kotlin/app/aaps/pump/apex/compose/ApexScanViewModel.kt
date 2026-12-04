@@ -176,8 +176,10 @@ class ApexScanViewModel(
             return
         }
         foundAddress = null
+        // The removal runs on its own: leaving the screen ends only this wait for its message.
+        val removal = pairing.disconnect()
         viewModelScope.launch {
-            pairing.disconnect()
+            removal.join()
             _state.value = ApexScanUiState(message = rh.gs(R.string.apex_scanner_disconnected))
         }
     }
@@ -191,7 +193,7 @@ class ApexScanViewModel(
             val result = commandQueue.customCommand(ApexSetBtPassword())
             aapsLogger.debug(LTag.PUMP, "Apex: screen asked for a new Bluetooth password, ok=${result.success}")
             val message =
-                if (result.success) rh.gs(R.string.apex_password_changed)
+                if (result.success) result.comment.ifBlank { rh.gs(R.string.apex_password_changed) }
                 else rh.gs(R.string.apex_password_change_failed, result.comment.ifBlank { rh.gs(R.string.apex_not_connected) })
             _state.update { it.copy(changingPassword = false, message = message) }
         }

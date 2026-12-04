@@ -25,6 +25,7 @@
     <string name="apex_scanner_change_password_summary">Sets a new random password for the connection with the pump. The new password is shown on the pump status screen as B/P.</string>
     <string name="apex_scanner_changing_password">Writing the new password…</string>
     <string name="apex_password_changed">Apex: the pump has a new Bluetooth password. It is shown on the pump status screen as B/P.</string>
+    <string name="apex_password_unconfirmed">Apex: the pump did not answer the password change. At the next connection AAPS tries the new password, then the old one.</string>
     <string name="apex_password_unsupported">Apex: this pump cannot be given a Bluetooth password, so there is none to change.</string>
     <string name="apex_password_change_failed">Apex: the password was not changed: %1$s.</string>
     <string name="apex_scanner_connecting">Connecting to %1$s…</string>
@@ -34,6 +35,7 @@
     <string name="apex_scanner_failed">The pump did not answer: %1$s. Nothing was saved.</string>
     <string name="apex_scanner_not_found">Pump %1$s was not found nearby. Bring it close, wake its screen and press Find again.</string>
     <string name="apex_scanner_disconnected">Pump disconnected, its serial and password are removed</string>
+    <string name="apex_removed_not_stopped">The pump is removed from AAPS, but it is not stopped: it goes on with its own basal, and AAPS does not count it any more. Take the pump off.</string>
     <string name="apex_scanner_bolus_running">A bolus is under way. Disconnect the pump once it has finished.</string>
     <string name="apex_scanner_find">Find</string>
     <string name="apex_scanner_searching">Searching…</string>
@@ -83,6 +85,14 @@
     <string name="apex_link_disconnected">not connected</string>
     <string name="apex_state_running">running</string>
     <string name="apex_state_stopped">stopped</string>
+    <string name="apex_pump_alarm">Apex: pump alarm: %1$s. The pump gives no insulin until the alarm is cleared on the pump.</string>
+    <string name="apex_alarm_low_battery">low battery</string>
+    <string name="apex_alarm_glucose">time to measure glucose</string>
+    <string name="apex_alarm_button">button error</string>
+    <string name="apex_alarm_occlusion">no delivery (occlusion)</string>
+    <string name="apex_alarm_reservoir_empty">reservoir empty</string>
+    <string name="apex_alarm_daily_limit">daily limit reached</string>
+    <string name="apex_alarm_code">code %1$d</string>
     <string name="apex_state_alarm">alarm raised, check the pump</string>
     <string name="apex_state_locked">locked</string>
     <!-- Settings keys, named for the AAPS settings list -->

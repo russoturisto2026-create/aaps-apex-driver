@@ -5,6 +5,7 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.MidnightTime
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.objects.extensions.convertedToAbsolute
 import app.aaps.pump.apex.clock.ApexClock
 import dev.zacsweers.metro.AppScope
@@ -33,7 +34,7 @@ class AapsToday(
      * From [from], the phone's midnight by default, up to [now] and not at it: a row at [now] belongs to
      * what comes after; null while AAPS has no profile for some of that time.
      */
-    suspend fun count(now: Long = dateUtil.now(), from: Long = MidnightTime.calc(now)): Units? {
+    suspend fun count(now: Long = dateUtil.now(), from: Long = MidnightTime.before(now, SystemTimeZone.current())): Units? {
         val boluses = persistenceLayer.getBolusesFromTimeToTime(from, now - 1, true)
             .filter { it.type != BS.Type.PRIMING }
             .sumOf { it.amount }

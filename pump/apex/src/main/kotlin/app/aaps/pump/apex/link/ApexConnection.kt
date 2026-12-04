@@ -32,7 +32,7 @@ class ApexConnection(
     private val aapsLogger: AAPSLogger,
     private val rxBus: RxBus,
     private val preferences: Preferences,
-    private val apexBLE: ApexBLE,
+    private val apexBLE: ApexBleTransport,
     private val trace: ApexTrace,
     private val notificationManager: NotificationManager,
     private val rh: ResourceHelper,
@@ -295,19 +295,19 @@ class ApexConnection(
     }
 
     /**
-     * After a password change, try the other reading once rather than give up: the pump can have
-     * taken the payload literally, and the password cannot be read back. The second reading is
-     * cleared either way.
+     * After a password change, try the other passwords the pump may hold, each once, rather than give
+     * up: the pump can have taken the payload literally or, when its answer was lost, kept the old
+     * one; the password cannot be read back. See `ApexPumpSetup.changeBtPassword`.
      *
      * @return true when a new value was stored and the next connection is to try it
      */
     private fun tryAlternatePassword(): Boolean {
-        val alternate = preferences.get(ApexStringKey.ApexBtPasswordAlternate)
-        preferences.put(ApexStringKey.ApexBtPasswordAlternate, "")
-        if (alternate.isBlank() || alternate == preferences.get(ApexStringKey.ApexBtPassword)) return false
-        aapsLogger.warn(LTag.PUMP, "Apex: the pump refused the password its last change asked for, presenting the payload read literally instead")
+        val next = ApexBtPassword.nextAlternate(preferences.get(ApexStringKey.ApexBtPasswordAlternate), preferences.get(ApexStringKey.ApexBtPassword))
+        preferences.put(ApexStringKey.ApexBtPasswordAlternate, next?.second ?: "")
+        if (next == null) return false
+        aapsLogger.warn(LTag.PUMP, "Apex: the pump refused the password its last change may have left, presenting the next one it may hold")
         trace.event(ApexTraceCat.SESS, "auth_alternate")
-        preferences.put(ApexStringKey.ApexBtPassword, alternate)
+        preferences.put(ApexStringKey.ApexBtPassword, next.first)
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
         return true
     }

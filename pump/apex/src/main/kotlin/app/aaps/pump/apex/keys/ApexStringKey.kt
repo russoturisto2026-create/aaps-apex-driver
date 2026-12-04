@@ -34,7 +34,7 @@ enum class ApexStringKey(
      */
     ApexBtPassword("apex_bt_password", "", R.string.apex_password_title),
 
-    /** The other password the pump may hold after a change, tried once if the first is refused; empty otherwise. */
+    /** The other passwords the pump may hold after a change, each tried once if the one before is refused; empty otherwise, see `ApexBtPassword.alternates`. */
     ApexBtPasswordAlternate("apex_bt_password_alternate", "", R.string.apex_password_title, exportable = false),
 
     /** The exact basal record: off or by heartbeats, see `ExactBasalMode`. Off by default; a value no longer known reads as off. */

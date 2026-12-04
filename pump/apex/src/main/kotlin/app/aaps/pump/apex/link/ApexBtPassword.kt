@@ -61,6 +61,21 @@ object ApexBtPassword {
     /** The passwords the pump may hold after a change asked for [value], likeliest first; presented in turn. */
     fun candidatesFor(value: Int): List<String> = listOf(format(value), format(value + CHANGE_OFFSET))
 
+    /** The passwords to try in turn after a refusal, stored as one value: [passwords] in their order. */
+    fun alternates(vararg passwords: String): String = passwords.joinToString(ALTERNATES_SEPARATOR)
+
+    /**
+     * The next password to present after [current] was refused, from [stored] ([alternates]), with
+     * what is left to try after it; null when nothing is left.
+     */
+    fun nextAlternate(stored: String, current: String): Pair<String, String>? {
+        val left = stored.split(ALTERNATES_SEPARATOR).filter { isValid(it) && it != current }
+        val next = left.firstOrNull() ?: return null
+        return next to left.drop(1).joinToString(ALTERNATES_SEPARATOR)
+    }
+
+    private const val ALTERNATES_SEPARATOR = ","
+
     /** [value] as the pump shows it. */
     fun format(value: Int): String = value.toString().padStart(DIGITS, '0')
 }

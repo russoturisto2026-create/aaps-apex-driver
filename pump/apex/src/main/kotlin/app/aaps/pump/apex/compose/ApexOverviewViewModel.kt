@@ -2,7 +2,6 @@ package app.aaps.pump.apex.compose
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,7 +16,6 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.R as CoreUiR
 import app.aaps.core.ui.compose.ScreenAction
@@ -58,31 +56,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-/** What the screen asks the content around it to do. */
-sealed class ApexOverviewEvent {
-
-    /** Open the pump selection screen. */
-    data object StartScan : ApexOverviewEvent()
-}
-
-/** One part of today's delivery: by the AAPS rows and by the pump, U; the pump's is null when it did not say. */
-class DayLine(val aapsUnits: Double, val pumpUnits: Double?)
-
-/** The day by the AAPS rows and by the pump, both from one start to one moment of the comparison. */
-/** Today by AAPS and by the pump at the last reconciliation, [atMs]; [validatedText] is its time with seconds. */
-class DayTable(val atMs: Long, val fromText: String, val atText: String, val validatedText: String, val bolus: DayLine, val basal: DayLine, val total: DayLine)
-
-/** The driver's own blocks of the screen, under the status card AAPS draws. */
-@Immutable
-class ApexScreenState(
-    /** Last connection, last bolus, battery, reservoir. */
-    val stateRows: List<PumpInfoRow> = emptyList(),
-    /** Basal, temporary basal, the pump's state, the link, serial, firmware, driver. */
-    val pumpRows: List<PumpInfoRow> = emptyList(),
-    val day: DayTable? = null,
-    val pumpChosen: Boolean = false
-)
 
 /**
  * The driver's screen: the pump's state, the pump and the driver, today's delivery by AAPS and by
@@ -155,34 +128,11 @@ class ApexOverviewViewModel(
             .launchIn(viewModelScope)
     }
 
-    /** The AAPS rows up to the moment of [point], against the pump's count read at it. */
+    /** The day table of [point], once for each reconciliation, see [DayTable.count]. */
     private suspend fun countDay(point: ApexPumpState.ReconcilePoint) {
         if (_dayTable.value?.atMs == point.atMs) return
-        val fromMs = point.fromMs ?: MidnightTime.calc(point.atMs)
-        val aaps = aapsToday.count(point.atMs, fromMs) ?: return
-        val bolus = DayLine(ApexProtocol.onStep(aaps.bolusUnits), point.dayBolusUnits)
-        val basal = DayLine(ApexProtocol.onStep(aaps.basalUnits), point.dayBasalUnits)
-        _dayTable.value = DayTable(
-            atMs = point.atMs,
-            fromText = dateUtil.timeString(fromMs),
-            atText = dateUtil.timeString(point.atMs),
-            validatedText = dateUtil.timeStringWithSeconds(point.atMs),
-            bolus = bolus,
-            basal = basal,
-            total = sumOf(bolus, basal)
-        )
+        DayTable.count(point, aapsToday, dateUtil)?.let { _dayTable.value = it }
     }
-
-    /** The total is the sum of the lines above it, in each column. */
-    private fun sumOf(bolus: DayLine, basal: DayLine) = DayLine(
-        bolus.aapsUnits + basal.aapsUnits,
-        bolus.pumpUnits?.let { b -> basal.pumpUnits?.let { b + it } }
-    )
-
-    /**
-     * The AAPS sum is rates over time and comes out between the pump's steps; it is shown on the
-     * nearest step, so a thousandth of a unit is not shown as a gap.
-     */
 
     /** The status card and the toolbar actions; the rows are the driver's own blocks, see [screenState]. */
     val uiState: StateFlow<PumpOverviewUiState> = combine(
