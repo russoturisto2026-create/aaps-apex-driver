@@ -175,16 +175,16 @@ class ApexDriverScenarioTest {
         assertTrue(alarmTold(), "the occlusion was not told to the user")
     }
 
+    /** An alarm alone is no suspension: the pump's count decides it, and seconds apart it cannot (see SuspendRowTest). */
     @Test
-    fun anAlarmIsASuspensionUntilItIsClearedAndItsCardGoes() {
+    fun anAlarmIsToldUntilItIsClearedAndItsCardGoes() {
         assertTrue(rig.connect())
         rig.emulator.raise(EmulatedAlarm.OCCLUSION)
         assertTrue(rig.heartbeat())
         assertTrue(alarmTold())
-        assertEquals(1, rig.suspendRows().size)
+        assertEquals(0, rig.suspendRows().size)
         rig.emulator.clearAlarms()
         assertTrue(rig.heartbeat())
-        assertTrue(rig.written.last() is AapsWrite.StopTbr || rig.written.any { it is AapsWrite.StopTbr })
         assertTrue(mockingDetails(rig.notifications).invocations.any { it.method.name == "dismiss" })
     }
 

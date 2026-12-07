@@ -83,10 +83,10 @@
     <string name="apex_link_disconnected">нет</string>
     <string name="apex_state_running">работает</string>
     <string name="apex_state_stopped">остановлена</string>
-    <string name="apex_pump_alarm">Apex: тревога помпы: %1$s. Помпа не подаёт инсулин, пока тревогу не снимут на самой помпе.</string>
+    <string name="apex_pump_alarm">Apex: тревога помпы: %1$s. Болюсы и изменения невозможны, пока тревогу не снимут на самой помпе.</string>
     <string name="apex_alarm_low_battery">низкий заряд батареи</string>
     <string name="apex_alarm_glucose">пора измерить глюкозу</string>
-    <string name="apex_alarm_button">ошибка кнопки</string>
+    <string name="apex_alarm_low_insulin">мало инсулина</string>
     <string name="apex_alarm_occlusion">нет подачи (окклюзия)</string>
     <string name="apex_alarm_reservoir_empty">резервуар пуст</string>
     <string name="apex_alarm_daily_limit">достигнут суточный лимит</string>

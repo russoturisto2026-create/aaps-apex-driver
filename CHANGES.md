@@ -1,3 +1,22 @@
+# Changes: v4 from 2026.12.02.2 to 2026.12.07.1
+
+## Alarms
+
+- **An alarm alone is no longer a stop of the pump.** Under an alarm the pump takes no bolus and
+  no change, but the basal and the temporary basal go on. Before, the driver wrote a 0 U/h
+  "pump suspended" row for every alarm, and AAPS counted less insulin than went in: on the bench
+  a low insulin alarm ran for eight hours and the pump gave 5.65 U of basal that AAPS did not count.
+- **The pump's count decides.** Under an alarm the "pump suspended" row opens only when the
+  pump's count of today's insulin stands still while the basal should move it, as with an empty
+  reservoir. It ends when the count moves again. A stop on the pump's buttons is written as before.
+- The alarm card says that no bolus and no change go through until the alarm is cleared on the
+  pump. Alarm code 3 is named "low insulin", not "button error".
+
+## Screen
+
+- The plugin shows the Apex icon, not the virtual pump one. The icon was drawn by the owner of
+  JetFoxy/AAPS_fork for their Apex plugin.
+
 # Changes: v4 from 2026.11.29.1 to 2026.12.02.2
 
 ## AAPS 4.0.1
@@ -295,6 +314,25 @@ The branch `main` holds the v4 driver.
 - While extended boluses are allowed on the pump, the driver takes no command.
 
 ---
+
+# Изменения: v4 с 2026.12.02.2 до 2026.12.07.1
+
+## Тревоги
+
+- **Тревога сама по себе больше не считается остановкой помпы.** Под тревогой помпа не принимает
+  болюсы и изменения, но базал и временный базал идут. Раньше драйвер при любой тревоге писал
+  временный базал 0 Ед/ч «помпа остановлена», и AAPS считал инсулина меньше, чем вошло: на стенде
+  тревога «мало инсулина» шла восемь часов, и помпа подала 5,65 Ед базала, которых AAPS не учёл.
+- **Решает счётчик помпы.** Под тревогой строка «помпа остановлена» открывается, только если
+  счётчик инсулина за день стоит, хотя по базалу должен расти, как при пустом резервуаре. Строка
+  закрывается, когда счётчик снова пошёл. Остановка кнопками помпы пишется, как раньше.
+- Карточка тревоги говорит, что болюсы и изменения невозможны, пока тревогу не снимут на помпе.
+  Тревога с кодом 3 называется «мало инсулина», а не «ошибка кнопки».
+
+## Экран
+
+- У плагина иконка Apex вместо иконки виртуальной помпы. Иконку нарисовал владелец
+  JetFoxy/AAPS_fork для своего плагина Apex.
 
 # Изменения: v4 с 2026.11.29.1 до 2026.12.02.2
 

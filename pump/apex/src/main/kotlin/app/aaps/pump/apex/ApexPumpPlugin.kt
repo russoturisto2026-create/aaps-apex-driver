@@ -34,8 +34,8 @@ import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.ui.compose.icons.IcPluginVirtualPump
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.pump.apex.compose.ApexIcon
 import app.aaps.pump.apex.clock.ApexPumpClock
 import app.aaps.pump.apex.command.ApexPumpSetup
 import app.aaps.pump.apex.command.ApexBolusDelivery
@@ -120,7 +120,7 @@ class ApexPumpPlugin(
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
-        .icon(IcPluginVirtualPump)
+        .icon(ApexIcon)
         .composeContent { _ ->
             ApexComposeContent(
                 pluginName = rh.gs(R.string.apex_pump),
@@ -211,7 +211,7 @@ class ApexPumpPlugin(
 
     override fun isInitialized(): Boolean = pumpState.isInitialized
 
-    /** Stopped, under an alarm or locked: the pump takes no command and delivers nothing. */
+    /** Stopped, under an alarm or locked: the pump takes no command. */
     override fun isSuspended(): Boolean = pumpState.takesNoCommands
     override fun isBusy(): Boolean = manager.isBusy
     override fun isConnected(): Boolean = connection.isConnected

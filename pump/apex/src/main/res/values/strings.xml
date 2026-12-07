@@ -85,10 +85,10 @@
     <string name="apex_link_disconnected">not connected</string>
     <string name="apex_state_running">running</string>
     <string name="apex_state_stopped">stopped</string>
-    <string name="apex_pump_alarm">Apex: pump alarm: %1$s. The pump gives no insulin until the alarm is cleared on the pump.</string>
+    <string name="apex_pump_alarm">Apex: pump alarm: %1$s. No bolus and no change go through until the alarm is cleared on the pump.</string>
     <string name="apex_alarm_low_battery">low battery</string>
     <string name="apex_alarm_glucose">time to measure glucose</string>
-    <string name="apex_alarm_button">button error</string>
+    <string name="apex_alarm_low_insulin">low insulin</string>
     <string name="apex_alarm_occlusion">no delivery (occlusion)</string>
     <string name="apex_alarm_reservoir_empty">reservoir empty</string>
     <string name="apex_alarm_daily_limit">daily limit reached</string>

@@ -35,8 +35,9 @@ data class ApexStatusV1(
     /** Meaningful only when [tbrActive]. */
     val tbrMode: Int,
     /**
-     * Codes of the alarms the pump is raising, in slot order. Under any alarm the pump delivers
-     * nothing and takes no command, until the user clears it on the pump.
+     * Codes of the alarms the pump is raising, in slot order. Under any alarm the pump takes no
+     * command until the user clears it on the pump. The basal goes on under most alarms (low
+     * insulin), not under all (reservoir empty).
      */
     val activeAlarmCodes: List<Int>,
     /** Minutes the temporary basal was started for, meaningful only when [tbrActive]. */

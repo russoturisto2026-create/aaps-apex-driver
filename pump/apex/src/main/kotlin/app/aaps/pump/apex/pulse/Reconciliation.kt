@@ -104,10 +104,11 @@ class Reconciliation(
         }
         tbrReconciliation.settle(serial, picture.status, picture.tbr, offsetMs, ApexClock.minuteStart(picture.heartbeatAtMs))
         if (picture.boluses != null && checked == null) return notReconciled(picture, "journal_not_settled", refill)
+        val before = TbrReconciliation.lastOf(store, serial)?.let { it.status to it.atMs }
         keep(serial, picture)
         if (withPeriod) {
             periodKeeper.onHeartbeat(serial, picture)
-            suspendRow.onHeartbeat(serial, picture.status, ApexClock.minuteStart(picture.heartbeatAtMs))
+            suspendRow.onHeartbeat(serial, picture.status, ApexClock.minuteStart(picture.heartbeatAtMs), before)
         }
         trace.event(ApexTraceCat.STATE, "reconciliation", "state" to "succeeded", "at" to picture.heartbeatAtMs)
         return Result(picture, succeeded = true, told = refill + checked?.told.orEmpty())

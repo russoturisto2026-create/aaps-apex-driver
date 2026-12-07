@@ -14,8 +14,9 @@ import dev.zacsweers.metro.SingleIn
 
 /**
  * The pump's alarm, told in AAPS: a red card, as for a pump that cannot be reached, while the status shows one, and
- * gone when the user clears it on the pump. Under an alarm the pump gives no insulin and takes no command until it is
- * cleared on the pump itself; the pump tells nothing of it by itself, so the status read is where it is seen.
+ * gone when the user clears it on the pump. Under an alarm the pump takes no bolus and no change until it is cleared
+ * on the pump itself; the basal goes on under most alarms, see [app.aaps.pump.apex.basal.SuspendRow]. The pump tells
+ * nothing of it by itself, so the status read is where it is seen.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -55,7 +56,7 @@ class PumpAlarmCard(
     private fun nameOf(code: Int): String = when (code) {
         1    -> rh.gs(R.string.apex_alarm_low_battery)
         2    -> rh.gs(R.string.apex_alarm_glucose)
-        3    -> rh.gs(R.string.apex_alarm_button)
+        3    -> rh.gs(R.string.apex_alarm_low_insulin)
         8    -> rh.gs(R.string.apex_alarm_occlusion)
         13   -> rh.gs(R.string.apex_alarm_reservoir_empty)
         14   -> rh.gs(R.string.apex_alarm_daily_limit)
