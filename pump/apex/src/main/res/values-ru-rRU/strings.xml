@@ -60,10 +60,10 @@
     <string name="apex_notice_faults_shared">Apex: в журнале помпы больше одной сбойной записи за один день. Их общие %2$.3f Ед записаны в %1$s, на первую из них. Проверьте историю терапии.</string>
     <string name="apex_notice_ours_no_record">Apex: сверка с помпой: помпа не записала болюс петли в %1$s. По собственному учёту помпы подано %2$.3f Ед, это и записано. Проверьте болюс в истории терапии.</string>
     <string name="apex_notice_journal_fault_unknown">Apex: помпа не записала болюс в %1$s, и по собственному учёту помпы его количество не определить. Ничего не записано. Проверьте историю терапии.</string>
-    <string name="apex_refill_event_title">Смена инсулина по заправке</string>
-    <string name="apex_refill_event_on_note">Когда резервуар вырастает на 5 Ед и больше, в журнал терапии записывается смена инсулина.</string>
-    <string name="apex_refill_event_off_note">Заправка на помпе не записывается. Смену инсулина отмечайте в AAPS сами.</string>
-    <string name="apex_refill_note">Apex: резервуар заправлен: было %1$.2f Ед, стало %2$.2f Ед</string>
+    <string name="apex_refill_event_title">Смена инсулина и канюли с помпы</string>
+    <string name="apex_refill_event_on_note">Журнал заправок помпы читается каждые 30 минут. Новый резервуар и заправка канюли записываются в журнал терапии временем, которое записала помпа.</string>
+    <string name="apex_refill_event_off_note">Заправки на помпе не записываются. Смену инсулина и канюли отмечайте в AAPS сами.</string>
+    <string name="apex_refill_note">Apex: из журнала заправок помпы, заправлено %1$.2f Ед</string>
     <string name="apex_extended_allowed">Apex: на помпе разрешены растянутые болюсы. Драйвер не выполняет команды, пока они не выключены на помпе.</string>
     <string name="apex_extended_unsupported">Apex: драйвер не подаёт растянутые болюсы.</string>
     <string name="apex_tbr_percent_unsupported">Apex: драйвер ставит временный базал скоростью, а не в процентах.</string>

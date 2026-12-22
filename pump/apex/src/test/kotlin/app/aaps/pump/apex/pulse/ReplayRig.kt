@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.apex.refill.RefillJournal
 import app.aaps.pump.apex.ApexConst
 import app.aaps.pump.apex.aaps.ApexLimits
 import app.aaps.pump.apex.basal.TbrFacts
@@ -152,7 +153,8 @@ class ReplayRig(
         )
         tick = HeartbeatTick(
             log, reader, HeartbeatGrid(log, manager, trace), manager, pumpState, pumpClock, reconciliation,
-            mock<TbrCommand>(), mock<ApexLimits>(), PictureReport(log, mock<RxBus>(), store, pumpState, pumpClock, trace, mock<PumpAlarmCard>()), CodeFault(log, mock(), mock()), StartTries(log, mock(), mock())
+            mock<TbrCommand>(), mock<ApexLimits>(), PictureReport(log, mock<RxBus>(), store, pumpState, pumpClock, trace, mock<PumpAlarmCard>()), CodeFault(log, mock(), mock()), StartTries(log, mock(), mock()),
+            RefillJournal(log, manager, store, preferences, carrier, trace)
         )
     }
 

@@ -1,10 +1,13 @@
 package app.aaps.pump.apex.aaps
 
 import app.aaps.core.data.model.BS
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
+import app.aaps.core.data.model.TE
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.data.pump.defs.PumpType
@@ -16,10 +19,16 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.pump.apex.trace.ApexTrace
 import app.aaps.shared.tests.AAPSLoggerTest
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -36,10 +45,22 @@ class AapsCarrierTest {
         onBlocking { syncBolusWithPumpId(any(), any(), anyOrNull(), any(), any(), any()) } doReturn true
     }
 
+    private val persistenceLayer = mock<PersistenceLayer> {
+        onBlocking { insertPumpTherapyEventIfNewByTimestamp(any(), any(), any(), any(), anyOrNull(), any()) } doAnswer {
+            PersistenceLayer.TransactionResult<TE>().apply { inserted.add(it.getArgument(0)) }
+        }
+    }
+
+    /** The changes written to the database, past `PumpSync`. */
+    private fun insertedChanges(): List<TE> = runBlocking {
+        val events = argumentCaptor<TE>()
+        verify(persistenceLayer, atLeast(0)).insertPumpTherapyEventIfNewByTimestamp(events.capture(), any(), any(), any(), anyOrNull(), any())
+        events.allValues
+    }
     private val loop = mock<Loop>()
     private val profile = mock<EffectiveProfile>()
     private val profileFunction = mock<ProfileFunction> { onBlocking { getProfile() } doReturn profile }
-    private val carrier = AapsCarrier(AAPSLoggerTest(), mock<ResourceHelper>(), pumpSync, mock<NotificationManager>(), mock<DateUtil>(), mock<ApexTrace>(), lazy { loop }, profileFunction)
+    private val carrier = AapsCarrier(AAPSLoggerTest(), mock<ResourceHelper>(), pumpSync, mock<NotificationManager>(), mock<DateUtil>(), mock<ApexTrace>(), lazy { loop }, profileFunction, persistenceLayer)
 
     @Test
     fun `the account could not be settled - a closed loop is opened`() {
@@ -105,5 +126,47 @@ class AapsCarrierTest {
             verify(pumpSync).syncBolusWithPumpId(eq(1_000L), units(0.4), eq(BS.Type.NORMAL), eq(42L), eq(PumpType.APEX), eq(serial))
             verify(pumpSync, never()).syncBolusWithTempId(any(), any(), any(), anyOrNull(), anyOrNull(), any(), any())
         }
+    }
+
+    /** AAPS has its last change of [type] at [atMs], or none. */
+    private fun aapsHas(type: TE.Type, atMs: Long?) = runBlocking {
+        whenever(persistenceLayer.getLastTherapyRecordUpToNow(type)).thenReturn(atMs?.let { TE(timestamp = it, type = type, glucoseUnit = GlucoseUnit.MGDL) })
+    }
+
+    @Test
+    fun `a new reservoir later than what AAPS has - an insulin change at the time of the record, past PumpSync`() {
+        aapsHas(TE.Type.INSULIN_CHANGE, 1_000L)
+        carrier.carry(AapsWrite.Refill(atMs = 5_000L, cannula = false, units = 2.85), serial)
+        val event = insertedChanges().single()
+        assertEquals(5_000L, event.timestamp)
+        assertEquals(TE.Type.INSULIN_CHANGE, event.type)
+        assertEquals(PumpType.APEX, event.ids.pumpType)
+        assertEquals(serial, event.ids.pumpSerial)
+        runBlocking { verify(pumpSync, never()).insertTherapyEventIfNewWithTimestamp(any(), any(), anyOrNull(), anyOrNull(), any(), any()) }
+    }
+
+    @Test
+    fun `a filled cannula with nothing in AAPS - a cannula change`() {
+        aapsHas(TE.Type.CANNULA_CHANGE, null)
+        carrier.carry(AapsWrite.Refill(atMs = 5_000L, cannula = true, units = 0.5), serial)
+        assertEquals(TE.Type.CANNULA_CHANGE, insertedChanges().single().type)
+    }
+
+    @Test
+    fun `AAPS has a change as late or later, a mark by hand - the record is not written`() {
+        aapsHas(TE.Type.INSULIN_CHANGE, 5_000L)
+        carrier.carry(AapsWrite.Refill(atMs = 5_000L, cannula = false, units = 0.0), serial)
+        aapsHas(TE.Type.INSULIN_CHANGE, 9_000L)
+        carrier.carry(AapsWrite.Refill(atMs = 5_000L, cannula = false, units = 0.0), serial)
+        assertTrue(insertedChanges().isEmpty())
+    }
+
+    @Test
+    fun `AAPS holds a change when it has one at the time of the record or later`() {
+        aapsHas(TE.Type.INSULIN_CHANGE, 5_000L)
+        assertTrue(carrier.holds(AapsWrite.Refill(atMs = 5_000L, cannula = false, units = 2.0)))
+        assertFalse(carrier.holds(AapsWrite.Refill(atMs = 6_000L, cannula = false, units = 2.0)))
+        aapsHas(TE.Type.CANNULA_CHANGE, null)
+        assertFalse(carrier.holds(AapsWrite.Refill(atMs = 1_000L, cannula = true, units = 0.5)))
     }
 }

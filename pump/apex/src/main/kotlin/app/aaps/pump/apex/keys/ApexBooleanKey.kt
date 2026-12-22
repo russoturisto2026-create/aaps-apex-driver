@@ -31,7 +31,7 @@ enum class ApexBooleanKey(
      */
     HoldLink("apex_hold_link", true, R.string.apex_hold_link_title, R.string.apex_hold_link_summary),
 
-    /** Tell AAPS an insulin change when the reservoir grew, see `Reconciliation`. Off by default: the user picks it on the pump screen. */
+    /** Tell AAPS the insulin and the cannula changes of the pump's refill journal, see `RefillJournal`. Off by default: the user picks it on the pump screen. */
     RefillEvent("apex_refill_event", false, R.string.apex_refill_event_title),
     ;
 

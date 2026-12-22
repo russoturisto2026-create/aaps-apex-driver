@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.apex.refill.RefillJournal
 import app.aaps.pump.apex.aaps.AapsCarrier
 import app.aaps.pump.apex.aaps.AapsToday
 import app.aaps.pump.apex.aaps.AapsWrite
@@ -170,7 +171,8 @@ class EmulatorRig(
         tbr = TbrCommand(log, rh, dateUtil, manager, exchange, pumpClock, CommandRows(log, pumpSync, trace), tbrReconciliation, tbrReader, trace)
         tick = HeartbeatTick(
             log, reader, HeartbeatGrid(log, manager, trace), manager, pumpState, pumpClock, reconciliation, tbr,
-            mock<ApexLimits>(), PictureReport(log, rxBus, store, pumpState, pumpClock, trace, alarmCard), CodeFault(log, notifications, rh), StartTries(log, notifications, rh)
+            mock<ApexLimits>(), PictureReport(log, rxBus, store, pumpState, pumpClock, trace, alarmCard), CodeFault(log, notifications, rh), StartTries(log, notifications, rh),
+            RefillJournal(log, manager, store, preferences, carrier, trace)
         )
         linkSetup = LinkSetup(log, rh, notifications, connection, manager, pumpState, tick)
         bolus = BolusCommand(log, mock<BolusProgressData>(), rh, delivery, store, carrier, pumpState, tick, trace)

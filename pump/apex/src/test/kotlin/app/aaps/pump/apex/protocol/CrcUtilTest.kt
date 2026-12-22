@@ -79,9 +79,11 @@ class CrcUtilTest {
             00 00 18 00 00 00 00 00 00 00 00 00 00 00 13 B0
             """
 
+        /** Bytes of [hex], with or without spaces between them. */
         fun hexToBytes(hex: String): ByteArray =
             hex.split(Regex("\\s+"))
                 .filter { it.isNotBlank() }
+                .flatMap { it.chunked(2) }
                 .map { it.toInt(16).toByte() }
                 .toByteArray()
     }

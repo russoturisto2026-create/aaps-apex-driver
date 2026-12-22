@@ -109,6 +109,9 @@ object ApexProtocol {
         /** Every day the pump holds; with [GROUP_QUERY]. */
         const val DAILY_STATS: Byte = 0x06
 
+        /** Every refill the pump holds; with [GROUP_QUERY]. */
+        const val REFILL_HISTORY: Byte = 0x04
+
         /** The newest days, ten at most, answered under this object; with [GROUP_CONTROL] and [PARAMETER_LATEST]. */
         const val LATEST_DAILY_STATS: Byte = 0x26
     }

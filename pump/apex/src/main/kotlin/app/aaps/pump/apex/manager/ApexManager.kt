@@ -28,6 +28,7 @@ import app.aaps.pump.apex.protocol.ApexFrame
 import app.aaps.pump.apex.protocol.ApexJournalAnswer
 import app.aaps.pump.apex.protocol.ApexProtocol
 import app.aaps.pump.apex.protocol.ApexRead
+import app.aaps.pump.apex.protocol.ApexRefillRecord
 import app.aaps.pump.apex.protocol.ApexResponseFrame
 import app.aaps.pump.apex.protocol.ApexSettings
 import app.aaps.pump.apex.protocol.ApexStatusV1
@@ -190,6 +191,14 @@ class ApexManager(
             burstFrameCap = ApexProtocol.ALIAS_ANSWER_FRAMES,
             decode = ApexDailyRecord::decode
         ) { "day ${it.index} from key ${it.dayClockSeconds}: bolus ${it.bolusUnits} basal ${it.basalUnits} temporary ${it.tbrUnits} U" }
+
+    /** Read the refill journal, newest first, see [ApexRefillRecord]. */
+    fun readRefills(): ApexJournalAnswer<ApexRefillRecord>? =
+        readRecords(
+            "refill journal", ApexProtocol.HistoryOpcode.REFILL_HISTORY,
+            ApexProtocol.GROUP_QUERY, ApexProtocol.HistoryOpcode.REFILL_HISTORY, ApexFrame.NO_PARAMETER,
+            decode = ApexRefillRecord::decode
+        ) { "refill record ${it.index} kind ${it.kind} primed ${it.units} U at key ${it.clockSeconds}" }
 
     private fun describeBolus(record: ApexBolusRecord): String =
         "bolus record ${record.index}, requested ${record.requestedUnits} delivered ${record.deliveredUnits}" +
@@ -408,6 +417,7 @@ class ApexManager(
             ApexProtocol.HistoryOpcode.LATEST_BOLUS,
             ApexProtocol.HistoryOpcode.BOLUS_HISTORY,
             ApexProtocol.HistoryOpcode.LATEST_DAILY_STATS,
+            ApexProtocol.HistoryOpcode.REFILL_HISTORY,
             ApexProtocol.ReadOpcode.TBR_ACTIVE,
             ApexProtocol.HistoryOpcode.TBR_HISTORY,
             ApexProtocol.ReadOpcode.TBR_FINISHED   -> Unit

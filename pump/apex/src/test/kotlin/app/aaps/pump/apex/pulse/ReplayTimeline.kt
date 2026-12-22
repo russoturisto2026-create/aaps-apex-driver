@@ -19,7 +19,7 @@ object ReplayTimeline {
         is AapsWrite.Tbr     -> "TBR id=${w.pumpId} start=${clock(w.startMs)} ${w.rate}${if (w.isAbsolute) " U/h" else " %"} for ${w.durationMs / 60_000.0} min ${w.type}"
         is AapsWrite.StopTbr -> "STOP end=${clock(w.endMs)} id=${w.endMs}"
         is AapsWrite.Notice  -> "NOTICE ${w.kind} units=${w.units} at=${clock(w.atMs)}"
-        is AapsWrite.Refill  -> "REFILL at=${clock(w.atMs)} ${w.fromUnits} U to ${w.toUnits} U"
+        is AapsWrite.Refill  -> "REFILL at=${clock(w.atMs)} ${if (w.cannula) "cannula" else "reservoir"} ${w.units} U primed"
         AapsWrite.OpenLoop   -> "LOOP OPENED"
     }
 

@@ -1,12 +1,16 @@
 package app.aaps.pump.apex.aaps
 
 import app.aaps.core.data.model.BS
+import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -42,7 +46,8 @@ class AapsCarrier(
     private val dateUtil: DateUtil,
     private val trace: ApexTrace,
     private val loop: Lazy<Loop>,
-    private val profileFunction: ProfileFunction
+    private val profileFunction: ProfileFunction,
+    private val persistenceLayer: PersistenceLayer
 ) {
 
     fun carry(write: AapsWrite, serial: String) {
@@ -91,15 +96,41 @@ class AapsCarrier(
             }
 
             is AapsWrite.Refill  -> {
-                val note = rh.gs(R.string.apex_refill_note, write.fromUnits, write.toUnits)
-                val done = runBlocking { pumpSync.insertTherapyEventIfNewWithTimestamp(write.atMs, TE.Type.INSULIN_CHANGE, note, null, PumpType.APEX, serial) }
-                aapsLogger.info(LTag.PUMP, "Apex: refill at ${write.atMs}, ${write.fromUnits} U to ${write.toUnits} U, insulin change inserted $done")
-                trace.event(ApexTraceCat.STATE, "refill", "at" to write.atMs, "from" to write.fromUnits, "to" to write.toUnits, "inserted" to done)
+                val type = typeOf(write)
+                val done = runBlocking { refill(write, type, serial) }
+                aapsLogger.info(LTag.PUMP, "Apex: refill record at ${write.atMs}, $type, ${write.units} U primed, inserted $done")
+                trace.event(ApexTraceCat.STATE, "refill", "at" to write.atMs, "cannula" to write.cannula, "units" to write.units, "inserted" to done)
             }
 
             AapsWrite.OpenLoop   -> runBlocking { openLoop() }
         }
     }
+
+    /**
+     * The change of [write] as [type], only when it is later than the last change of that type AAPS has: a mark made
+     * by hand later stays. Written to the database as `PumpSync` does it, but not through `PumpSync`: that drops
+     * records older than the moment AAPS first heard of the pump, and the newest refill of a pump is always the one in use.
+     */
+    private suspend fun refill(write: AapsWrite.Refill, type: TE.Type, serial: String): Boolean {
+        val last = persistenceLayer.getLastTherapyRecordUpToNow(type)
+        if (last != null && last.timestamp >= write.atMs) return false
+        val note = rh.gs(R.string.apex_refill_note, write.units)
+        val event = TE(
+            timestamp = write.atMs, type = type, duration = 0, note = note, enteredBy = "AndroidAPS",
+            glucose = null, glucoseType = null, glucoseUnit = GlucoseUnit.MGDL,
+            ids = IDs(pumpType = PumpType.APEX, pumpSerial = serial)
+        )
+        return persistenceLayer.insertPumpTherapyEventIfNewByTimestamp(
+            therapyEvent = event, timestamp = write.atMs, action = Action.CAREPORTAL, source = Sources.Pump, note = note,
+            listValues = listOf(ValueWithUnit.Timestamp(write.atMs), ValueWithUnit.TEType(type))
+        ).inserted.isNotEmpty()
+    }
+
+    /** True when AAPS holds the change of [write], at its time or later. */
+    fun holds(write: AapsWrite.Refill): Boolean =
+        runBlocking { persistenceLayer.getLastTherapyRecordUpToNow(typeOf(write)) }?.let { it.timestamp >= write.atMs } == true
+
+    private fun typeOf(write: AapsWrite.Refill): TE.Type = if (write.cannula) TE.Type.CANNULA_CHANGE else TE.Type.INSULIN_CHANGE
 
     /** Where the data of a mismatch start: the time, with the date when it is another day than the end. */
     private fun since(write: AapsWrite.Notice): String =

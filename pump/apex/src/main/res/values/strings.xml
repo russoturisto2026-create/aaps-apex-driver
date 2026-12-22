@@ -60,10 +60,10 @@
     <string name="apex_notice_faults_shared">Apex: the pump journal has more than one faulty record of one day. %2$.3f U they hold together is written at %1$s, to the first of them. Check the treatments.</string>
     <string name="apex_notice_ours_no_record">Apex: reconciliation with the pump: the pump wrote no record of the bolus of the loop at %1$s. By its own count it delivered %2$.3f U, and that is written. Check the bolus in the treatments.</string>
     <string name="apex_notice_journal_fault_unknown">Apex: the pump did not write the record of a bolus at %1$s, and the count kept by the pump does not tell its amount. Nothing is written. Check the treatments.</string>
-    <string name="apex_refill_event_title">Insulin change by refill</string>
-    <string name="apex_refill_event_on_note">When the reservoir grows by 5 U or more, an insulin change is written to the careportal.</string>
-    <string name="apex_refill_event_off_note">A refill on the pump is not written. Record the insulin change in AAPS yourself.</string>
-    <string name="apex_refill_note">Apex: the reservoir was refilled: %1$.2f U before, %2$.2f U now</string>
+    <string name="apex_refill_event_title">Insulin and cannula changes from the pump</string>
+    <string name="apex_refill_event_on_note">The pump\'s refill journal is read every 30 minutes. A new reservoir and a filled cannula are written to the careportal at the time the pump recorded them.</string>
+    <string name="apex_refill_event_off_note">Refills on the pump are not written. Record the insulin and cannula changes in AAPS yourself.</string>
+    <string name="apex_refill_note">Apex: from the pump\'s refill journal, %1$.2f U primed</string>
     <string name="apex_extended_allowed">Apex: extended boluses are allowed on the pump. The driver takes no command until they are turned off on the pump.</string>
     <string name="apex_extended_unsupported">Apex: the driver does not give extended boluses.</string>
     <string name="apex_tbr_percent_unsupported">Apex: the driver sets temporary basals as a rate, not as a percentage.</string>

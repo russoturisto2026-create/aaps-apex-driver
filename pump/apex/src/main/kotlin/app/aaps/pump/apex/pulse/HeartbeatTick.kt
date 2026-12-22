@@ -8,6 +8,7 @@ import app.aaps.pump.apex.aaps.ApexLimits
 import app.aaps.pump.apex.clock.ApexPumpClock
 import app.aaps.pump.apex.basal.TbrCommand
 import app.aaps.pump.apex.manager.ApexManager
+import app.aaps.pump.apex.refill.RefillJournal
 import app.aaps.pump.apex.state.ApexPumpState
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.AppScope
@@ -35,7 +36,8 @@ class ApexLinkSetup : CustomCommand {
  * 2. The rest of the picture, see [PictureReader]. The journals are read only when the objects before
  *    them show something new, and always at the first reconciliation since AAPS started.
  * 3. The reconciliation, see [Reconciliation]: the picture against the status kept at the last one
- *    that succeeded. Then the pump's maximum bolus and basal are made AAPS's, see [ApexLimits].
+ *    that succeeded. Then the pump's maximum bolus and basal are made AAPS's, see [ApexLimits], and,
+ *    after a reconciliation that succeeded, the refill journal is read when it is due, see [RefillJournal].
  * 4. The clock, when it is due, see [ApexPumpClock.writeIfDue]. A write closes a period. So when the
  *    clock is due, step 2 reads every object, the journals too, and the clock is written only when
  *    step 3 succeeded. Else it waits for the next heartbeat. Nothing of this runs before the first
@@ -60,7 +62,8 @@ class HeartbeatTick(
     private val limits: ApexLimits,
     private val report: PictureReport,
     private val codeFault: CodeFault,
-    private val startTries: StartTries
+    private val startTries: StartTries,
+    private val refillJournal: RefillJournal
 ) {
 
     /** True once a reconciliation that read every object succeeded since AAPS started, see [startIfNeeded]. */
@@ -107,6 +110,7 @@ class HeartbeatTick(
         return codeFault.guard(true, { picture }) {
             val result = reconcile(heartbeatAtMs, serial, card, readAll, offsetMs, heartbeat = true) ?: return@guard false
             limits.onHeartbeat(serial, result.picture.status)
+            if (result.succeeded) refillJournal.onHeartbeat(serial, result.picture, offsetMs)
             if (clockDue != null) {
                 if (result.succeeded) writeClockIfDue(serial)
                 else aapsLogger.warn(LTag.PUMP, "Apex: the clock is due, $clockDue, but the reconciliation before it did not succeed; it waits for the next heartbeat")
@@ -133,7 +137,9 @@ class HeartbeatTick(
         val card = reconciliation.quietStatus(serial, first) ?: return false
         val offsetMs = pumpClock.offsetMs(serial)
         return codeFault.guard(false, { picture }) {
-            reconcile(System.currentTimeMillis(), serial, card, PictureReader.ReadAll.START, offsetMs, heartbeat = false)?.succeeded == true
+            val result = reconcile(System.currentTimeMillis(), serial, card, PictureReader.ReadAll.START, offsetMs, heartbeat = false)
+            if (result?.succeeded == true) refillJournal.onHeartbeat(serial, result.picture, offsetMs)
+            result?.succeeded == true
         }
     }
 

@@ -9,6 +9,7 @@ import app.aaps.pump.apex.bolus.BolusCells
 import app.aaps.pump.apex.bolus.BolusReconciliation
 import app.aaps.pump.apex.bolus.JournalBench
 import app.aaps.pump.apex.keys.ApexBooleanKey
+import app.aaps.pump.apex.refill.RefillJournal
 import app.aaps.pump.apex.store.ClockOffset
 import app.aaps.pump.apex.store.FakeStore
 import app.aaps.pump.apex.store.Snapshot
@@ -28,10 +29,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import kotlin.math.abs
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.argThat
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
@@ -166,28 +165,26 @@ class ReconciliationTest {
     }
 
     @Test
-    fun `the reservoir grew by 5 U or more since the status kept - an insulin change is told, also when the journal does not settle`() {
+    fun `the reservoir grew by 5 U or more since the status kept - the refill journal is watched, nothing is told`() {
         whenever(preferences.get(ApexBooleanKey.RefillEvent)).thenReturn(true)
         store.saveSnapshot(serial, SnapshotKind.STATUS, Snapshot(listOf(JournalBench.statusFrame(20.0)), 500L))
         settledGives(BolusReconciliation.Settled(emptyList()))
 
         assertTrue(reconciliation.run(serial, picture(1_000L, 200, reservoir = 24.0), offsetMs = 0L).succeeded)
-        verify(carrier, never()).carry(any<AapsWrite.Refill>(), any())
+        assertNull(store.state(serial, RefillJournal.WATCH_KEY))
 
+        val keptAtMs = TbrReconciliation.lastOf(store, serial)!!.atMs
         assertTrue(reconciliation.run(serial, picture(2_000L, 200, reservoir = 26.0), offsetMs = 0L).succeeded)
-        verify(carrier).carry(argThat { this is AapsWrite.Refill && atMs == 2_000L && abs(toUnits - fromUnits - 6.0) < 1e-6 }, eq(serial))
-
-        settledGives(null)
-        assertFalse(reconciliation.run(serial, picture(3_000L, 200, reservoir = 180.0), offsetMs = 0L).succeeded)
-        verify(carrier).carry(argThat { this is AapsWrite.Refill && atMs == 3_000L }, eq(serial))
+        assertEquals("$keptAtMs;2000", store.state(serial, RefillJournal.WATCH_KEY))
+        verify(carrier, never()).carry(any<AapsWrite.Refill>(), any())
     }
 
     @Test
-    fun `the switch is off - a refill is not told`() {
+    fun `the switch is off - the growth is not watched`() {
         store.saveSnapshot(serial, SnapshotKind.STATUS, Snapshot(listOf(JournalBench.statusFrame(20.0)), 500L))
         settledGives(BolusReconciliation.Settled(emptyList()))
 
         assertTrue(reconciliation.run(serial, picture(1_000L, 200, reservoir = 180.0), offsetMs = 0L).succeeded)
-        verify(carrier, never()).carry(any<AapsWrite.Refill>(), any())
+        assertNull(store.state(serial, RefillJournal.WATCH_KEY))
     }
 }

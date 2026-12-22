@@ -3,6 +3,7 @@ package app.aaps.pump.apex.pulse
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.pump.apex.refill.RefillJournal
 import app.aaps.pump.apex.aaps.ApexLimits
 import app.aaps.pump.apex.clock.ApexPumpClock
 import app.aaps.pump.apex.bolus.JournalBench
@@ -43,9 +44,10 @@ class HeartbeatClockTest {
     private val picture: PumpPicture = Mockito.mock(PumpPicture::class.java, Answers.RETURNS_DEEP_STUBS)
     private val notifications: NotificationManager = mock()
     private val codeFault = CodeFault(AAPSLoggerTest(), notifications, mock())
+    private val refillJournal: RefillJournal = mock()
     private val tick = HeartbeatTick(
         AAPSLoggerTest(), reader, mock<HeartbeatGrid>(), mock<ApexManager>(), pumpState, pumpClock,
-        reconciliation, mock<TbrCommand>(), mock<ApexLimits>(), mock<PictureReport>(), codeFault, StartTries(AAPSLoggerTest(), notifications, mock())
+        reconciliation, mock<TbrCommand>(), mock<ApexLimits>(), mock<PictureReport>(), codeFault, StartTries(AAPSLoggerTest(), notifications, mock()), refillJournal
     )
 
     private fun answers(clockDue: String?, succeeded: Boolean) {
@@ -71,6 +73,19 @@ class HeartbeatClockTest {
         assertTrue(tick.startIfNeeded())
         verify(reader).read(any(), eq(serial), eq(card), eq(PictureReader.ReadAll.START))
         clearInvocations(reader)
+    }
+
+    @Test
+    fun `the first reconciliation at the link setup succeeded - the refill journal is read at once`() {
+        started()
+        verify(refillJournal).onHeartbeat(eq(serial), eq(picture), any())
+    }
+
+    @Test
+    fun `the first reconciliation at the link setup did not succeed - the refill journal is not read`() {
+        answers(null, succeeded = false)
+        assertFalse(tick.startIfNeeded())
+        verify(refillJournal, never()).onHeartbeat(any(), any(), any())
     }
 
     @Test

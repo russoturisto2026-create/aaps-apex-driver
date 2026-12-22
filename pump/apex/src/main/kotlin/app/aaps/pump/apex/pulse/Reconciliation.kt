@@ -16,6 +16,7 @@ import app.aaps.pump.apex.store.ApexStore
 import app.aaps.pump.apex.basal.TbrReconciliation
 import app.aaps.pump.apex.clock.ApexClock
 import app.aaps.pump.apex.keys.ApexBooleanKey
+import app.aaps.pump.apex.refill.RefillJournal
 import app.aaps.pump.apex.state.ApexPumpState
 import app.aaps.pump.apex.trace.ApexTrace
 import app.aaps.pump.apex.trace.ApexTraceCat
@@ -96,14 +97,14 @@ class Reconciliation(
         // The statistics are what everything is held against, and they show every step the motor gave today:
         // an answer with no day is not what the pump holds. Nothing is settled, the next heartbeat reads again.
         if (picture.days.answer.entries.isEmpty()) return notReconciled(picture, "statistics_no_day")
-        // Before the status is kept below: the refill is told once, whether the journal settles or not.
-        val refill = refill(serial, picture)
+        // Before the status is kept below: the growth is seen once, whether the journal settles or not.
+        markGrowth(serial, picture)
         if (picture.start) dropClockLogAhead(serial)
         val checked = picture.boluses?.let {
             bolusReconciliation.settle(serial, it.answer, picture.days.answer, offsetMs, picture.readAtMs, comparedAtMs = picture.heartbeatAtMs, allDays = picture.start)
         }
         tbrReconciliation.settle(serial, picture.status, picture.tbr, offsetMs, ApexClock.minuteStart(picture.heartbeatAtMs))
-        if (picture.boluses != null && checked == null) return notReconciled(picture, "journal_not_settled", refill)
+        if (picture.boluses != null && checked == null) return notReconciled(picture, "journal_not_settled")
         val before = TbrReconciliation.lastOf(store, serial)?.let { it.status to it.atMs }
         keep(serial, picture)
         if (withPeriod) {
@@ -111,7 +112,7 @@ class Reconciliation(
             suspendRow.onHeartbeat(serial, picture.status, ApexClock.minuteStart(picture.heartbeatAtMs), before)
         }
         trace.event(ApexTraceCat.STATE, "reconciliation", "state" to "succeeded", "at" to picture.heartbeatAtMs)
-        return Result(picture, succeeded = true, told = refill + checked?.told.orEmpty())
+        return Result(picture, succeeded = true, told = checked?.told.orEmpty())
     }
 
     /** At the start: no line of the clock log may have counted more bolus records than the driver, see [ApexClock.dropLogAhead]. */
@@ -123,23 +124,24 @@ class Reconciliation(
         trace.event(ApexTraceCat.STATE, "clock_log_ahead", "dropped" to dropped, "topSeq" to topSeq)
     }
 
-    private fun notReconciled(picture: PumpPicture, why: String, told: List<AapsWrite> = emptyList()): Result {
+    private fun notReconciled(picture: PumpPicture, why: String): Result {
         aapsLogger.info(LTag.PUMP, "Apex: no reconciliation at the heartbeat of ${picture.heartbeatAtMs}, $why: the status is not kept, the next one compares with the same status")
         trace.event(ApexTraceCat.STATE, "reconciliation", "state" to "none", "why" to why, "at" to picture.heartbeatAtMs)
-        return Result(picture, succeeded = false, told = told)
+        return Result(picture, succeeded = false)
     }
 
     /**
-     * The insulin change, when the reservoir grew by [ApexConst.REFILL_MIN_UNITS] or more since the status kept.
-     * The pump only takes insulin out, and a refill is done on the pump alone: the growth is all the driver sees
-     * of it, at this heartbeat. Only when the user turned it on, see [ApexBooleanKey.RefillEvent].
+     * The reservoir grew by [ApexConst.REFILL_MIN_UNITS] or more since the status kept: the pump only takes insulin
+     * out, so it was refilled. The refill journal is read at every heartbeat now, for its record, see [RefillJournal].
+     * Only when the user turned it on, see [ApexBooleanKey.RefillEvent].
      */
-    private fun refill(serial: String, picture: PumpPicture): List<AapsWrite> {
-        if (!preferences.get(ApexBooleanKey.RefillEvent)) return emptyList()
-        val before = TbrReconciliation.lastOf(store, serial)?.status?.reservoirUnits ?: return emptyList()
+    private fun markGrowth(serial: String, picture: PumpPicture) {
+        if (!preferences.get(ApexBooleanKey.RefillEvent)) return
+        val kept = TbrReconciliation.lastOf(store, serial) ?: return
         val now = picture.status.status.reservoirUnits
-        if (now - before < ApexConst.REFILL_MIN_UNITS) return emptyList()
-        return listOf(AapsWrite.Refill(picture.heartbeatAtMs, before, now))
+        if (now - kept.status.reservoirUnits < ApexConst.REFILL_MIN_UNITS) return
+        aapsLogger.info(LTag.PUMP, "Apex: the reservoir grew from ${kept.status.reservoirUnits} U to $now U, the refill journal is read at every heartbeat now")
+        RefillJournal.markGrowth(store, serial, kept.atMs, picture.heartbeatAtMs)
     }
 
     /** True when a status is kept to compare with: a day of the statistics. */

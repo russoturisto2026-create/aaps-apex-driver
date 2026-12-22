@@ -29,8 +29,8 @@ sealed class AapsWrite {
     /** Something the user should be told: what it is about, and what the text shows: [units] and the moment [atMs]. */
     data class Notice(val kind: NoticeKind, val units: Double = 0.0, val atMs: Long = 0L, val fromMs: Long = 0L) : AapsWrite()
 
-    /** The reservoir was refilled: it held [fromUnits] at the status kept and holds [toUnits] at [atMs]. */
-    data class Refill(val atMs: Long, val fromUnits: Double, val toUnits: Double) : AapsWrite()
+    /** A record of the pump's refill journal at [atMs]: the cannula filled when [cannula], else a new reservoir; [units] primed. */
+    data class Refill(val atMs: Long, val cannula: Boolean, val units: Double) : AapsWrite()
 
     /** The loop opened: the bolus account could not be settled, see `MismatchLine`. */
     data object OpenLoop : AapsWrite()

@@ -1,3 +1,23 @@
+# Changes: v4 from 2026.12.07.1 to 2026.12.22.2
+
+## Refills
+
+- **Insulin and cannula changes come from the pump's refill journal.** The switch "Insulin and
+  cannula changes from the pump" (off by default) no longer guesses a refill from a growth of the
+  reservoir. The driver reads the pump's refill journal. The newest new reservoir is written as an
+  insulin change, the newest cannula fill as a cannula change, each at the time the pump recorded
+  it. A change is written only when it is later than the one AAPS has, so a mark made by hand later
+  stays. A record with no date is skipped.
+- **When the journal is read:**
+  - right after the first reconciliation, when the pump is connected;
+  - every half hour, at the heartbeat at the start and the middle of the hour (for example at
+    10:00 and 10:30). If the pump did not answer at that heartbeat, the journal is read at the
+    next heartbeat, five minutes later;
+  - after the reservoir grew by 5 U or more, at every heartbeat until the insulin change is in AAPS.
+- **A refill made before AAPS first heard of the pump is written too.** AAPS drops pump records
+  older than that moment. For a refill this makes no sense: the newest refill of a pump is always
+  the one in use.
+
 # Changes: v4 from 2026.12.02.2 to 2026.12.07.1
 
 ## Alarms
@@ -314,6 +334,26 @@ The branch `main` holds the v4 driver.
 - While extended boluses are allowed on the pump, the driver takes no command.
 
 ---
+
+# Изменения: v4 с 2026.12.07.1 до 2026.12.22.2
+
+## Заправки
+
+- **Смена инсулина и смена канюли берутся из журнала заправок помпы.** Переключатель «Смена
+  инсулина и канюли с помпы» (по умолчанию выключен) больше не угадывает заправку по росту
+  резервуара. Драйвер читает журнал заправок помпы. Последний новый резервуар пишется как смена
+  инсулина, последняя заправка канюли — как смена канюли, каждая временем, которое записала помпа.
+  Запись идёт, только если она позже той, что уже есть в AAPS, поэтому ручная отметка, сделанная
+  позже, остаётся. Запись без даты пропускается.
+- **Когда читается журнал:**
+  - сразу после первой сверки, когда помпа подключается;
+  - каждые полчаса — на пульсе в начале часа и в его середине (например, в 10:00 и 10:30). Если
+    помпа на этом пульсе не ответила, журнал читается на следующем пульсе, через 5 минут;
+  - после роста резервуара на 5 Ед и больше — на каждом пульсе, пока смена инсулина не появится
+    в AAPS.
+- **Заправка, сделанная до того, как AAPS узнал помпу, тоже пишется.** AAPS отбрасывает записи
+  помпы старше этого момента. Для заправки в этом нет смысла: последняя заправка помпы — всегда
+  действующая.
 
 # Изменения: v4 с 2026.12.02.2 до 2026.12.07.1
 
