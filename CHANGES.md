@@ -1,3 +1,16 @@
+# Changes: v4 from 2026.12.22.2 to 2026.12.24.1
+
+## Alarms
+
+- **A stop of delivery under an alarm is seen now.** Under an alarm (an empty reservoir, for
+  example) the driver opens the "pump suspended" row when the pump's count of today's insulin
+  stands still since the heartbeat before. The driver held the count against the status it had just
+  read, not against the one before, so the row never opened under an alarm, and AAPS went on
+  counting a basal the pump did not give. For the same reason a row opened before the alarm did not
+  end while the alarm stood. A stop on the pump's buttons was written rightly before too.
+- At a low rate the count moves too little between two heartbeats to tell. With a heartbeat every
+  5 minutes this is a basal below 0.6 U/h: the row is not opened then.
+
 # Changes: v4 from 2026.12.07.1 to 2026.12.22.2
 
 ## Refills
@@ -334,6 +347,19 @@ The branch `main` holds the v4 driver.
 - While extended boluses are allowed on the pump, the driver takes no command.
 
 ---
+
+# Изменения: v4 с 2026.12.22.2 до 2026.12.24.1
+
+## Тревоги
+
+- **Остановка подачи под тревогой теперь видна.** Под тревогой (например, при пустом резервуаре)
+  драйвер открывает строку «помпа остановлена», когда счётчик инсулина за день стоит с прошлого
+  пульса. Драйвер сравнивал счётчик с только что прочитанным статусом, а не с прошлым, поэтому под
+  тревогой строка не открывалась никогда, и AAPS продолжал считать базал, которого помпа не
+  подавала. По той же причине строка, открытая до тревоги, не закрывалась, пока тревога стояла.
+  Остановка кнопками помпы и раньше писалась верно.
+- При малой скорости счётчик между двумя пульсами сдвигается слишком мало, чтобы судить. При
+  пульсе раз в 5 минут это базал ниже 0,6 Ед/ч: строка тогда не открывается.
 
 # Изменения: v4 с 2026.12.07.1 до 2026.12.22.2
 

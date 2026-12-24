@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -49,11 +50,13 @@ class ReconciliationTest {
     private val store = FakeStore()
     private val journal: BolusReconciliation = mock()
     private val keeper: BasalPeriodKeeper = mock()
+    private val tbrReconciliation: TbrReconciliation = mock()
+    private val suspendRow: SuspendRow = mock()
     private val runningBolus: RunningBolus = mock()
     private val answer: ApexJournalAnswer<ApexBolusRecord> = mock()
     private val carrier: AapsCarrier = mock()
     private val preferences: Preferences = mock()
-    private val reconciliation = Reconciliation(AAPSLoggerTest(), store, journal, mock<TbrReconciliation>(), keeper, mock<SuspendRow>(), runningBolus, carrier, preferences, mock<ApexTrace>())
+    private val reconciliation = Reconciliation(AAPSLoggerTest(), store, journal, tbrReconciliation, keeper, suspendRow, runningBolus, carrier, preferences, mock<ApexTrace>())
 
     /**
      * The picture of a heartbeat at [atMs], today's bolus field at [bolusRaw] steps, with the bolus journal read; [bolusRaw]
@@ -162,6 +165,21 @@ class ReconciliationTest {
         val next = picture(2_000L, 200)
         assertTrue(reconciliation.run(serial, next, offsetMs = 0L).succeeded)
         verify(carrier).carry(AapsWrite.OpenLoop, serial)
+    }
+
+    @Test
+    fun `the suspension row is held against the status of the heartbeat before, not the one just read`() {
+        val held = ArrayList<Long?>()
+        doAnswer { held.add(it.getArgument<Pair<ApexStatusV1, Long>?>(3)?.second); null }.whenever(suspendRow).onHeartbeat(any(), any(), any(), anyOrNull())
+        // As the real one: the status read now is kept when the temporary basal is settled.
+        doAnswer { store.saveSnapshot(serial, SnapshotKind.STATUS, Snapshot(listOf(JournalBench.statusFrame(100.0)), it.getArgument(4))); null }
+            .whenever(tbrReconciliation).settle(any(), any(), anyOrNull(), any(), any())
+        settledGives(BolusReconciliation.Settled(emptyList()))
+
+        reconciliation.run(serial, picture(60_000L, 200), offsetMs = 0L)
+        reconciliation.run(serial, picture(360_000L, 200), offsetMs = 0L)
+
+        assertEquals(listOf(null, 60_000L), held)
     }
 
     @Test

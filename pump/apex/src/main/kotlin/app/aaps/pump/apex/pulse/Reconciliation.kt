@@ -103,9 +103,10 @@ class Reconciliation(
         val checked = picture.boluses?.let {
             bolusReconciliation.settle(serial, it.answer, picture.days.answer, offsetMs, picture.readAtMs, comparedAtMs = picture.heartbeatAtMs, allDays = picture.start)
         }
+        // Taken before the settling below keeps the status read now: the suspension row holds the two against each other.
+        val before = TbrReconciliation.lastOf(store, serial)?.let { it.status to it.atMs }
         tbrReconciliation.settle(serial, picture.status, picture.tbr, offsetMs, ApexClock.minuteStart(picture.heartbeatAtMs))
         if (picture.boluses != null && checked == null) return notReconciled(picture, "journal_not_settled")
-        val before = TbrReconciliation.lastOf(store, serial)?.let { it.status to it.atMs }
         keep(serial, picture)
         if (withPeriod) {
             periodKeeper.onHeartbeat(serial, picture)
