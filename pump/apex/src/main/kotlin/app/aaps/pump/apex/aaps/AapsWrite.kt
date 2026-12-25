@@ -32,7 +32,15 @@ sealed class AapsWrite {
     /** A record of the pump's refill journal at [atMs]: the cannula filled when [cannula], else a new reservoir; [units] primed. */
     data class Refill(val atMs: Long, val cannula: Boolean, val units: Double) : AapsWrite()
 
-    /** The loop opened: the bolus account could not be settled, see `MismatchLine`. */
+    /**
+     * The bolus journal of the pump failed, see `JournalFailure`: our boluses, the pump's journal and its statistics
+     * from [fromMs] to [atMs], U; [statisticsUnits] null when they do not tell. [match]: the three are the same.
+     */
+    data class JournalFailed(
+        val oursUnits: Double, val journalUnits: Double, val statisticsUnits: Double?, val fromMs: Long, val atMs: Long, val match: Boolean
+    ) : AapsWrite()
+
+    /** The loop opened: the bolus account could not be settled, see `MismatchLine` and `JournalFailure`. */
     data object OpenLoop : AapsWrite()
 
     companion object {

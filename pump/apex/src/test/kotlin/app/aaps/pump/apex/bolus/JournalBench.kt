@@ -45,6 +45,9 @@ class JournalBench {
     private val again = ArrayDeque<ApexJournalAnswer<ApexBolusRecord>>()
     private val whole = ArrayDeque<ApexJournalAnswer<ApexBolusRecord>>()
 
+    /** The pump holds a full journal, of which the answers show the newest records, see [past]. */
+    private var full = false
+
     /** How many times the whole journal was asked for. */
     var wholeReads = 0
 
@@ -98,7 +101,7 @@ class JournalBench {
         thenWhole(records)
         newestBolusMs = Long.MAX_VALUE / 2
         check(settle(records, dayRaw))
-        BolusCells(store, serial).countSeen(BolusCells.CAPACITY.toInt())
+        full = true
         newestBolusMs = null
         wholeReads = 0
         written.clear()
@@ -123,14 +126,22 @@ class JournalBench {
     fun thenAnswers(vararg answers: List<BolusCells.Answered>) = answers.forEach { again.addLast(answerOf(it)) }
 
     /** The whole journal of the pump, newest first, as it answers when asked for it. */
-    fun thenWhole(records: List<BolusCells.Answered>, recordCount: Int = records.size) = whole.addLast(answerOf(records, recordCount))
+    fun thenWhole(records: List<BolusCells.Answered>, recordCount: Int = countOf(records)) = whole.addLast(answerOf(records, recordCount))
+
+    /** Forget the answers queued and not asked for. */
+    fun dropQueued() {
+        again.clear()
+        whole.clear()
+    }
+
+    private fun countOf(records: List<BolusCells.Answered>) = if (full && records.isNotEmpty()) BolusCells.CAPACITY.toInt() else records.size
 
     /**
      * One answer settled as a reconciliation with no bolus running does it, see `Reconciliation`; the line drawn is told after it: [answer],
      * newest first, with today's bolus field at [dayRaw]. The day is kept only when the reconciliation
      * succeeded: true then.
      */
-    fun settle(answer: List<BolusCells.Answered>, dayRaw: Int, nowMs: Long = NOW_MS, recordCount: Int = answer.size): Boolean {
+    fun settle(answer: List<BolusCells.Answered>, dayRaw: Int, nowMs: Long = NOW_MS, recordCount: Int = countOf(answer)): Boolean {
         val days = days(dayRaw)
         lastAnswer = answerOf(answer, recordCount)
         journal.settle(serial, answerOf(answer, recordCount), days, offsetMs = 0L, nowMs = nowMs)?.also { written += it.told } ?: return false
@@ -153,7 +164,7 @@ class JournalBench {
     fun notices(): List<AapsWrite.Notice> = written.filterIsInstance<AapsWrite.Notice>()
     fun openCommands(): List<Action> = BolusAccount(store, serial).openActions()
 
-    private fun answerOf(records: List<BolusCells.Answered>, recordCount: Int = records.size) =
+    private fun answerOf(records: List<BolusCells.Answered>, recordCount: Int = countOf(records)) =
         ApexJournalAnswer(records.map { ApexRead(it.frame, ApexBolusRecord.decode(it.frame)!!) }, recordCount)
 
     companion object {

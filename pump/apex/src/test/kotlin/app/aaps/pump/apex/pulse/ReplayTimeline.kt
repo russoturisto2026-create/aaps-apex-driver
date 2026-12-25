@@ -20,6 +20,7 @@ object ReplayTimeline {
         is AapsWrite.StopTbr -> "STOP end=${clock(w.endMs)} id=${w.endMs}"
         is AapsWrite.Notice  -> "NOTICE ${w.kind} units=${w.units} at=${clock(w.atMs)}"
         is AapsWrite.Refill  -> "REFILL at=${clock(w.atMs)} ${if (w.cannula) "cannula" else "reservoir"} ${w.units} U primed"
+        is AapsWrite.JournalFailed -> "JOURNAL FAILED ours=${w.oursUnits} journal=${w.journalUnits} statistics=${w.statisticsUnits} U"
         AapsWrite.OpenLoop   -> "LOOP OPENED"
     }
 

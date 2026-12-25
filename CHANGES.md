@@ -1,3 +1,22 @@
+# Changes: v4 from 2026.12.24.1 to 2026.12.25.1
+
+## Bolus journal
+
+- **A failed bolus journal of the pump no longer stops the driver.** The pump may lose the records
+  of its bolus journal, or give old ones back. The driver holds a copy of the journal, and the
+  pump only adds records. So when three reads say the same and the copy is not under the new
+  records, the journal failed. An empty journal is normal only for a new pump.
+- **The boluses the program holds are the fact.** Nothing from the failed journal goes to AAPS. The
+  driver compares three numbers since the last reconciliation: the boluses of AAPS, the pump's
+  journal and the pump's daily statistics. There are two outcomes:
+  - the numbers match: a warning, the loop goes on;
+  - they do not match, or the statistics do not tell: an urgent alarm with the numbers, and the
+    loop is opened. Check the treatments and correct them by hand if needed.
+- The journal the pump holds now becomes the new copy, and the next boluses are taken as usual. The
+  same failure is not told twice. All the records go to the AAPS log: send it to the developer.
+- Before, the driver waited five hours on an empty journal, and stopped every reconciliation when
+  old records came back.
+
 # Changes: v4 from 2026.12.22.2 to 2026.12.24.1
 
 ## Alarms
@@ -347,6 +366,26 @@ The branch `main` holds the v4 driver.
 - While extended boluses are allowed on the pump, the driver takes no command.
 
 ---
+
+# Изменения: v4 с 2026.12.24.1 до 2026.12.25.1
+
+## Журнал болюсов
+
+- **Сбой журнала болюсов помпы больше не останавливает драйвер.** Помпа может потерять записи
+  журнала болюсов или вернуть старые. У драйвера есть копия журнала, а помпа записи только
+  добавляет. Поэтому, если три чтения дали одно и то же, а под новыми записями нет копии, это сбой
+  журнала. Пустой журнал нормален только у новой помпы.
+- **Факт – болюсы, которые есть в программе.** Из сбойного журнала в AAPS ничего не вносится.
+  Драйвер сравнивает три числа с последней сверки: болюсы AAPS, журнал помпы и суточную
+  статистику помпы. Исхода два:
+  - цифры сошлись: предупреждение, цикл работает дальше;
+  - не сошлись, или статистика не даёт ответа: срочная тревога с цифрами, цикл открывается.
+    Проверьте историю терапии и при необходимости исправьте её вручную.
+- Журнал, который помпа показывает сейчас, становится новой копией, следующие болюсы принимаются
+  как обычно. Об одном и том же сбое драйвер не сообщает дважды. Все записи попадают в лог AAPS:
+  отправьте его разработчику.
+- Раньше при пустом журнале драйвер ждал пять часов, а когда возвращались старые записи, сверки
+  останавливались совсем.
 
 # Изменения: v4 с 2026.12.22.2 до 2026.12.24.1
 

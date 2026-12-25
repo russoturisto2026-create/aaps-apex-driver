@@ -1,20 +1,15 @@
 package app.aaps.pump.apex.bolus
 
-import app.aaps.pump.apex.aaps.AapsWrite
 import app.aaps.pump.apex.bolus.JournalBench.Companion.at
 import app.aaps.pump.apex.aaps.NoticeKind
 import app.aaps.pump.apex.bolus.JournalBench.Companion.NOW_MS
 import app.aaps.pump.apex.statistics.StatisticsDays
 import app.aaps.pump.apex.protocol.ApexJournalAnswer
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/**
- * A journal that does not lay over the cells is new when the pump holds fewer records than it did, or when
- * every record is newer than the cells: the pump wrote more boluses than its journal holds since the last read.
- */
+/** The first journal of a pump, read whole: the driver holds no records of it yet. */
 class WholeJournalTest {
 
     private val bench = JournalBench()
@@ -24,39 +19,6 @@ class WholeJournalTest {
 
     /** A record of yesterday, 02.11 18:00, 0.2 U: with it the journal holds today whole. */
     private val yesterday = BolusRecordFrames.record(JournalBench.TWO - 20 * 3600L, 8, 8)
-
-    @Test
-    fun `the pump holds fewer records than before - its journal started anew, its records are new`() {
-        bench.past(JournalBench.ten(), dayRaw = 80)
-        bench.thenWhole(others)
-        assertTrue(bench.settle(others, dayRaw = 92))
-        assertEquals(3, bench.rows().size)
-        assertEquals(0.3, bench.rows().sumOf { it.amountUnits }, 1e-9)
-    }
-
-    @Test
-    fun `the journal does not lay over the cells and the pump holds as many records, a full journal - an error of the driver, nothing is written`() {
-        bench.past(JournalBench.ten(), dayRaw = 80)
-        val tenOthers = others + JournalBench.ten(minutesBeforeTwo = 30).take(7)
-        bench.thenWhole(tenOthers, recordCount = BolusCells.CAPACITY.toInt())
-        assertThrows(IllegalStateException::class.java) { bench.settle(tenOthers, dayRaw = 92) }
-        assertTrue(bench.rows().isEmpty())
-    }
-
-    @Test
-    fun `more boluses than the journal holds since the last read, every record newer than the cells - all new, written, the next answer lays over them`() {
-        bench.past(JournalBench.ten(), dayRaw = 80)
-        val capacity = BolusCells.CAPACITY.toInt()
-        val all = (capacity downTo 1).map { BolusRecordFrames.record(JournalBench.TWO + 6L * it, 4, 4) }
-        bench.thenWhole(all, recordCount = capacity)
-        assertTrue(bench.settle(all.take(10), dayRaw = 80 + 4 * capacity, recordCount = capacity))
-        assertEquals(capacity, bench.rows().size)
-        assertTrue(AapsWrite.OpenLoop !in bench.written)
-
-        bench.written.clear()
-        assertTrue(bench.settle(listOf(at(14, 8)) + all.take(9), dayRaw = 88 + 4 * capacity, recordCount = capacity))
-        assertEquals(0.2, bench.rows().single().amountUnits, 1e-9)
-    }
 
     /** The journal of [records] read whole with the statistics: today 03.11 at [todayRaw], the closed day 02.11 at [closedRaw]. */
     private fun wholeJournal(records: List<BolusCells.Answered>, todayRaw: Int, closedRaw: Int, allDays: Boolean): Boolean {
@@ -68,18 +30,14 @@ class WholeJournalTest {
     private fun closedDayKept(): Double = StatisticsDays(bench.store, bench.serial).kept()[1].bolusUnits
 
     @Test
-    fun `the journal read whole at a heartbeat keeps the closed days of the copy, the first reconciliation since AAPS started takes them`() {
-        bench.newestBolusMs = null
-        assertTrue(wholeJournal(others + yesterday, todayRaw = 12, closedRaw = 40, allDays = true))
-        assertEquals(1.0, closedDayKept(), 1e-9)
-        // The pump started its journal anew: two records, fewer than four; one of yesterday keeps 02.11 in the copy.
-        // Today is whole in the journal, so its records sum to its bolus field.
-        val lateYesterday = BolusRecordFrames.record(JournalBench.TWO - 19 * 3600L, 8, 8)
-        assertTrue(wholeJournal(listOf(at(11, 16), lateYesterday), todayRaw = 16, closedRaw = 99, allDays = false))
-        assertEquals(1.0, closedDayKept(), 1e-9)
-        bench.store.putState(bench.serial, BolusCells.COUNT_KEY, "5")
-        assertTrue(wholeJournal(listOf(at(12, 20), lateYesterday), todayRaw = 20, closedRaw = 99, allDays = true))
-        assertEquals(2.475, closedDayKept(), 1e-9)
+    fun `the first journal of a pump that had none keeps the closed days of the copy, the first reconciliation since AAPS started takes them`() {
+        for ((allDays, closedUnits) in listOf(false to 1.0, true to 2.475)) {
+            val fresh = WholeJournalTest()
+            assertTrue(fresh.wholeJournal(emptyList(), todayRaw = 0, closedRaw = 40, allDays = true))
+            // The records do not sum to the move of today: they are taken as the first journal.
+            assertTrue(fresh.wholeJournal(others + yesterday, todayRaw = 12, closedRaw = 99, allDays = allDays))
+            assertEquals(closedUnits, fresh.closedDayKept(), 1e-9)
+        }
     }
 
     @Test

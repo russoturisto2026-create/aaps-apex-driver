@@ -15,12 +15,15 @@ import org.junit.jupiter.api.Test
 
 /**
  * Whole journal pictures through the real bolus journal: how many records moved, an answer that
- * does not lay over the cells, a journal the pump starts over: it is read whole. Each test is one answer
+ * does not lay over the cells, the first journal of a pump: it is read whole. Each test is one answer
  * of the pump after the past of ten records of 0.2 U, the newest a minute before two.
  */
 class JournalPicturesTest {
 
     private val bench = JournalBench()
+
+    /** A pump the driver holds no records of. */
+    private val first = JournalBench()
     private val acceptedAt = TWO * 1000L + 5_000L
 
     init {
@@ -76,50 +79,50 @@ class JournalPicturesTest {
     }
 
     @Test
-    fun `nothing of the cells, nor in the whole journal - the start reconciliation writes only what is newer than the newest bolus in AAPS`() {
-        bench.ours(acceptedAt, 0.5, 0.5)
-        bench.store.putState(bench.serial, BasalPeriodKeeper.STATE_PERIOD, "kept")
+    fun `the first journal of a pump - the start reconciliation writes only what is newer than the newest bolus in AAPS`() {
+        first.ours(acceptedAt, 0.5, 0.5)
+        first.store.putState(first.serial, BasalPeriodKeeper.STATE_PERIOD, "kept")
         val tenNew = (9 downTo 0).map { at(it, 4) }
-        bench.thenWhole(tenNew)
-        bench.newestBolusMs = (TWO + 4 * 60L) * 1000L
-        assertTrue(bench.settle(tenNew, dayRaw = 240))
+        first.thenWhole(tenNew)
+        first.newestBolusMs = (TWO + 4 * 60L) * 1000L
+        assertTrue(first.settle(tenNew, dayRaw = 240))
 
         // Records from a minute after the newest bolus in AAPS: minutes 5 to 9.
-        assertEquals(5, bench.rows().size)
-        assertEquals(0.5, bench.rows().sumOf { it.amountUnits }, 1e-9)
-        assertTrue(bench.openCommands().isEmpty())
-        assertEquals("kept", bench.store.state(bench.serial, BasalPeriodKeeper.STATE_PERIOD))
-        assertTrue(bench.notices().isEmpty())
+        assertEquals(5, first.rows().size)
+        assertEquals(0.5, first.rows().sumOf { it.amountUnits }, 1e-9)
+        assertTrue(first.openCommands().isEmpty())
+        assertEquals("kept", first.store.state(first.serial, BasalPeriodKeeper.STATE_PERIOD))
+        assertTrue(first.notices().isEmpty())
     }
 
     @Test
     fun `the start reconciliation writes from the later of the newest bolus in AAPS and the time the insulin acts`() {
         val tenNew = (9 downTo 0).map { at(it, 4) }
-        bench.thenWhole(tenNew)
-        bench.newestBolusMs = (TWO + 2 * 60L) * 1000L
+        first.thenWhole(tenNew)
+        first.newestBolusMs = (TWO + 2 * 60L) * 1000L
         // Ten minutes of insulin up to a quarter past two: from five past two, later than a minute after the newest bolus.
-        bench.insulinActsMs = 10 * 60_000L
-        assertTrue(bench.settle(tenNew, dayRaw = 240))
-        assertEquals(5, bench.rows().size)
+        first.insulinActsMs = 10 * 60_000L
+        assertTrue(first.settle(tenNew, dayRaw = 240))
+        assertEquals(5, first.rows().size)
     }
 
     @Test
     fun `with no profile in AAPS the insulin is taken to act five hours`() {
         val tenNew = (9 downTo 0).map { at(it, 4) }
-        bench.thenWhole(tenNew)
-        bench.insulinActsMs = null
+        first.thenWhole(tenNew)
+        first.insulinActsMs = null
         // Five hours ago is before every record: all ten go.
-        assertTrue(bench.settle(tenNew, dayRaw = 240, nowMs = NOW_MS))
-        assertEquals(10, bench.rows().size)
+        assertTrue(first.settle(tenNew, dayRaw = 240, nowMs = NOW_MS))
+        assertEquals(10, first.rows().size)
     }
 
     @Test
     fun `a record older than the insulin acts does not go to AAPS, even with no bolus in AAPS`() {
         val tenNew = (9 downTo 0).map { at(it, 4) }
-        bench.thenWhole(tenNew)
-        bench.insulinActsMs = 10 * 60_000L
-        assertTrue(bench.settle(tenNew, dayRaw = 240))
-        assertEquals(5, bench.rows().size)
+        first.thenWhole(tenNew)
+        first.insulinActsMs = 10 * 60_000L
+        assertTrue(first.settle(tenNew, dayRaw = 240))
+        assertEquals(5, first.rows().size)
     }
 
     @Test
@@ -175,21 +178,6 @@ class JournalPicturesTest {
     }
 
     @Test
-    fun `the whole journal shows nothing of the cells either - the records newer than AAPS go to it, the next answer lays over them`() {
-        val tenNew = (9 downTo 0).map { at(it, 3) }
-        bench.thenWhole(tenNew + ten(minutesBeforeTwo = 100, raw = 5))
-        bench.newestBolusMs = (TWO - 60L) * 1000L
-        assertTrue(bench.settle(tenNew, dayRaw = 260))
-        assertEquals(10, bench.rows().size)
-        assertEquals(0.75, bench.rows().sumOf { it.amountUnits }, 1e-9)
-
-        bench.written.clear()
-        assertTrue(bench.settle(listOf(at(11, 8)) + tenNew.take(9), dayRaw = 268))
-        assertEquals(0.2, bench.rows().single().amountUnits, 1e-9)
-        assertTrue(bench.notices().isEmpty())
-    }
-
-    @Test
     fun `an answer of another picture - the whole journal lays over the cells and is settled`() {
         bench.ours(acceptedAt, 0.5, 0.5)
         bench.thenWhole(listOf(at(0, 20)) + ten())
@@ -228,39 +216,39 @@ class JournalPicturesTest {
     }
 
     @Test
-    fun `the pump's journal starts over with one record, ours - the start reconciliation pairs it, ours`() {
-        bench.ours(acceptedAt, 0.5, 0.5)
-        bench.thenWhole(listOf(at(0, 20)))
-        assertTrue(bench.settle(listOf(at(0, 20)), dayRaw = 220))
+    fun `the first journal of a pump holds one record, ours - paired, ours`() {
+        first.ours(acceptedAt, 0.5, 0.5)
+        first.thenWhole(listOf(at(0, 20)))
+        assertTrue(first.settle(listOf(at(0, 20)), dayRaw = 220))
 
-        val row = bench.rows().single()
+        val row = first.rows().single()
         assertEquals(0.5, row.amountUnits, 1e-9)
         assertEquals(acceptedAt, row.timestampMs)
         assertEquals("SMB", row.type)
-        assertTrue(bench.notices().isEmpty())
-        assertTrue(bench.openCommands().isEmpty())
+        assertTrue(first.notices().isEmpty())
+        assertTrue(first.openCommands().isEmpty())
     }
 
     @Test
-    fun `the pump's journal starts over with two records and our bolus - ours paired, the other written as it is`() {
-        bench.ours(acceptedAt, 0.5, 0.5)
-        bench.thenWhole(listOf(at(1, 12), at(0, 20)))
-        assertTrue(bench.settle(listOf(at(1, 12), at(0, 20)), dayRaw = 232))
+    fun `the first journal of a pump holds two records and our bolus - ours paired, the other written as it is`() {
+        first.ours(acceptedAt, 0.5, 0.5)
+        first.thenWhole(listOf(at(1, 12), at(0, 20)))
+        assertTrue(first.settle(listOf(at(1, 12), at(0, 20)), dayRaw = 232))
 
-        assertEquals(listOf(0.5, 0.3), bench.rows().map { Math.round(it.amountUnits * 1000) / 1000.0 })
-        assertEquals(acceptedAt, bench.rows().first().timestampMs)
-        assertTrue(bench.notices().isEmpty())
+        assertEquals(listOf(0.5, 0.3), first.rows().map { Math.round(it.amountUnits * 1000) / 1000.0 })
+        assertEquals(acceptedAt, first.rows().first().timestampMs)
+        assertTrue(first.notices().isEmpty())
     }
 
     @Test
-    fun `after the journal started over with one record, the next answer lays over it`() {
-        bench.thenWhole(listOf(at(0, 20)))
-        bench.settle(listOf(at(0, 20)), dayRaw = 220)
-        bench.written.clear()
-        bench.ours(acceptedAt + 60_000L, 0.3, 0.3)
-        assertTrue(bench.settle(listOf(at(1, 12), at(0, 20)), dayRaw = 232))
+    fun `after the first journal of one record, the next answer lays over it`() {
+        first.thenWhole(listOf(at(0, 20)))
+        first.settle(listOf(at(0, 20)), dayRaw = 220)
+        first.written.clear()
+        first.ours(acceptedAt + 60_000L, 0.3, 0.3)
+        assertTrue(first.settle(listOf(at(1, 12), at(0, 20)), dayRaw = 232))
 
-        val row = bench.rows().single()
+        val row = first.rows().single()
         assertEquals(0.3, row.amountUnits, 1e-9)
         assertEquals("SMB", row.type)
     }

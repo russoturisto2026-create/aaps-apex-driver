@@ -16,6 +16,8 @@ import app.aaps.pump.apex.protocol.ApexBolusRecord
 import app.aaps.pump.apex.protocol.ApexDailyRecord
 import app.aaps.pump.apex.protocol.ApexJournalAnswer
 import app.aaps.pump.apex.protocol.ApexProtocol
+import app.aaps.pump.apex.exchange.ReadRule.READS
+import app.aaps.pump.apex.pulse.BrokenRecord
 import app.aaps.pump.apex.pulse.PictureReader
 import app.aaps.pump.apex.trace.ApexTrace
 import app.aaps.pump.apex.trace.ApexTraceCat
@@ -23,10 +25,10 @@ import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 
 /**
- * The bolus journal read whole: of a pump whose cells are empty, that started its journal anew, or
- * whose records are all newer than the cells, see [check]. Its records become cells above the ones kept, each at its own stamp. A faulty record (one the pump
- * cannot have written, or stamped before a record below it with no zone move between) stands in the middle of
- * the window between the sound records around it, so that the insulin stays where it went in.
+ * The bolus journal read whole: the first journal of a pump the driver holds no records of. Its records become
+ * cells, each at its own stamp. A faulty record (one the pump cannot have written, or stamped before a record
+ * below it with no zone move between) stands in the middle of the window between the sound records around it,
+ * so that the insulin stays where it went in.
  *
  * The days are held against the bolus field of the statistics, see [WholeJournalDays]: today, and yesterday when
  * it holds a record AAPS gets, each when the journal holds it whole. What the sound records of the day leave
@@ -55,40 +57,23 @@ class WholeJournal(
     fun read(serial: String): ApexJournalAnswer<ApexBolusRecord>? = reader.readBolusJournal("whole bolus journal", manager::readWholeBolusHistory, serial)?.answer
 
     /**
-     * The pump says its whole journal is empty while the cells hold records laid over less than
-     * [EMPTY_HOLD_MS] ago: not a memory wiped but an answer to wait out. Nothing is settled or kept, the
-     * cells stay, and the records that come back lay over them. Past that time the journal starts anew.
+     * The whole journal read until it [lays] over the cells, [READS] times at most. The pump can name a wrong count
+     * of its records once, so one read is not enough to say that its journal failed: only the same answer at every
+     * read is returned as it is, see [JournalFailure]. Null when a read got no answer or the reads differ: the next
+     * heartbeat tries again.
      */
-    fun emptyTooSoon(journal: BolusCells, whole: ApexJournalAnswer<ApexBolusRecord>, nowMs: Long): Boolean {
-        if (!whole.empty || journal.keptFrames().isNullOrEmpty()) return false
-        val laidAtMs = journal.readAtMs() ?: return false
-        if (nowMs - laidAtMs >= EMPTY_HOLD_MS) return false
-        aapsLogger.warn(LTag.PUMP, "Apex: the pump says its bolus journal is empty, the cells were laid over at $laidAtMs: nothing is settled, the next heartbeat reads again")
-        trace.event(ApexTraceCat.STATE, "bolus_journal_empty_held", "laid" to laidAtMs)
-        return true
-    }
-
-    /**
-     * A journal that does not lay over the cells is taken whole as new when the cells are empty (the first
-     * answer of this pump), when the pump holds fewer records than it did (it started its journal anew), or
-     * when every dated record is newer than the cells under the clock offset [offsetMs]: the pump wrote more
-     * boluses than its journal holds since the last read, and the older ones are gone from it. Records do
-     * not change and a flicker is read again, so any other answer is an error of the driver: it breaks the
-     * reconciliation, nothing is kept and the user is told, see `CodeFault`. Returns when [whole] is new.
-     */
-    fun check(journal: BolusCells, whole: ApexJournalAnswer<ApexBolusRecord>, offsetMs: Long) {
-        if (journal.readAtMs() == null) return
-        val before = journal.recordCount()
-        if (before != null && whole.recordCount < before) {
-            aapsLogger.warn(LTag.PUMP, "Apex: the pump holds ${whole.recordCount} bolus records, $before before: its journal started anew")
-            return
+    fun readUntilLaid(serial: String, lays: (ApexJournalAnswer<ApexBolusRecord>) -> Boolean): ApexJournalAnswer<ApexBolusRecord>? {
+        var last: ApexJournalAnswer<ApexBolusRecord>? = null
+        repeat(READS) {
+            val whole = read(serial) ?: return null
+            if (lays(whole)) return whole
+            if (last?.let { BrokenRecord.sameAnswer(it, whole) } == false) {
+                aapsLogger.warn(LTag.PUMP, "Apex: the whole bolus journal does not lay over the cells and changes from read to read: nothing is settled, the next heartbeat reads again")
+                return null
+            }
+            last = whole
         }
-        val keptMs = journal.newestDatedAtMs()
-        val oldestMs = whole.entries.filter { !it.record.dateBroken }.minOfOrNull { ApexClock.momentOf(it.record.clockSeconds, offsetMs) }
-        check(keptMs != null && oldestMs != null && oldestMs > keptMs) {
-            "the whole bolus journal, ${whole.recordCount} records, does not lay over the cells and the pump held ${before ?: "an unknown count of"} records before"
-        }
-        aapsLogger.warn(LTag.PUMP, "Apex: every bolus record is newer than the cells: more boluses than the journal holds came since the last read")
+        return last
     }
 
     /**
@@ -235,13 +220,6 @@ class WholeJournal(
     }
 
     companion object {
-
-        /**
-         * How long a whole journal the pump says is empty is waited out, see [emptyTooSoon]. A wiped journal needs
-         * no hurry: once the insulin of its boluses no longer acts, nothing of it counts. An empty answer before
-         * that may be a passing state of the pump, and taking it would lay the old records over again as new.
-         */
-        const val EMPTY_HOLD_MS = 5 * ApexClock.HOUR_MS
 
         /** How long insulin acts while AAPS has no profile to tell it: five hours. */
         private const val ACTS_MS = 5 * 60 * 60_000L

@@ -31,7 +31,8 @@ import kotlin.math.abs
 
 /**
  * The one reconciliation of boluses, at the heartbeat with no bolus running. The answer is laid over the
- * cells, see [BolusCells]; one that does not lay over them is read whole, see [WholeJournal]. Each new
+ * cells, see [BolusCells]; one that does not lay over them is read whole, see [WholeJournal]. A whole journal
+ * that does not lay over them either is a failure of the pump, see [JournalFailure]. Each new
  * record is paired with our bolus, see [BolusAccount.pair], and the rows must sum to the move of the bolus
  * field of the statistics. A record that looks sound goes as it is, ours or another's; a difference goes
  * only to faulty records, see [suspicion], and to our boluses whose end was not seen whole. What none can
@@ -52,10 +53,12 @@ class BolusReconciliation(
 ) {
 
     private val table = WholeJournal(aapsLogger, store, manager, reader, carrier, aapsToday, trace)
+    private val failure = JournalFailure(aapsLogger, store, trace)
 
     /**
      * What the reconciliation made: the rows and notices, and what each line of the span came to. [told]: the
-     * line drawn, see [MismatchLine]; it is told only once the reconciliation is kept, see `Reconciliation`.
+     * line drawn, see [MismatchLine], or the failure of the journal, see [JournalFailure]; it is told only once
+     * the reconciliation is kept, see `Reconciliation`.
      */
     class Settled(val writes: List<AapsWrite>, val lines: List<Line> = emptyList(), val told: List<AapsWrite> = emptyList()) {
 
@@ -109,25 +112,25 @@ class BolusReconciliation(
         val reservoir = reservoirUnits(serial)
         val anyMove = BolusGate(store, serial).bolusMovedSinceKept(days)
         val moved = anyMove?.takeIf { usable(it, reservoir) }
+        fun first(whole: ApexJournalAnswer<ApexBolusRecord>) =
+            table.settle(serial, journal, whole, days, offsetMs, nowMs, notBeforeMs(), reservoir, comparedAtMs, allDays) { inBounds(it, reservoir) }
+        if (journal.readAtMs() == null) return first(table.read(serial) ?: return null)
+        fun newIn(read: ApexJournalAnswer<ApexBolusRecord>) = journal.newIn(BolusCells.boluses(read), read.recordCount)
+        // More records came than one answer carries: the whole journal lays over the cells, and is reconciled as usual.
+        val laying = answer.takeIf { newIn(it) != null } ?: table.readUntilLaid(serial) { newIn(it) != null } ?: return null
+        if (journal.holdsRecords()) {
+            if (newIn(laying) == null) return failure.settle(serial, journal, laying, days, offsetMs, nowMs, comparedAtMs)
+        } else if (newIn(laying) == null || !JournalFailure.same(laying.entries.sumOf { it.record.totalDeliveredUnits }, anyMove)) {
+            // Anything lays over the empty journal of a new pump: records the statistics did not move by may be old ones.
+            return first(laying)
+        }
         // Our bolus is held against the statistics: with none read, nothing is laid and the next heartbeat tries.
-        if (anyMove == null && journal.readAtMs() != null && account.openActions().isNotEmpty()) {
+        if (anyMove == null && account.openActions().isNotEmpty()) {
             aapsLogger.warn(LTag.PUMP, "Apex: a bolus of ours waits and no statistics came to hold it against: nothing is settled, the next heartbeat tries")
             return null
         }
-        fun laid(read: ApexJournalAnswer<ApexBolusRecord>) = journal.take(BolusCells.boluses(read), offsetMs, nowMs)
-        var count = answer.recordCount
-        val added = laid(answer) ?: run {
-            val whole = table.read(serial) ?: return null
-            count = whole.recordCount
-            // More records came than one answer carries: the whole journal lays over the cells, and is reconciled as usual.
-            laid(whole) ?: run {
-                if (table.emptyTooSoon(journal, whole, nowMs)) return null
-                table.check(journal, whole, offsetMs)
-                journal.countSeen(count)
-                return table.settle(serial, journal, whole, days, offsetMs, nowMs, notBeforeMs(), reservoir, comparedAtMs, allDays) { inBounds(it, reservoir) }
-            }
-        }
-        journal.countSeen(count)
+        val added = journal.take(BolusCells.boluses(laying), laying.recordCount, offsetMs, nowMs) ?: return null
+        failure.over(serial)
         val keys = journal.keys()
         fun suspicion(record: JournalEntry) =
             ApexBolusRecord.decode(record.frame)?.let { FaultyCell.suspicion(it, record.atMs, added.previousTopAtMs, reservoir, nowMs) } ?: Suspicion.FAULTY

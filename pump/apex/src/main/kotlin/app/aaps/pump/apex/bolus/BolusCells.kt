@@ -48,23 +48,37 @@ class BolusCells(private val store: ApexStore, private val serial: String) {
 
     /**
      * Lay [answer], newest first, over the records the cells hold under the clock offset [offsetMs], and
-     * give each new record its cell.
+     * give each new record its cell. The pump holds [recordCount] records, see [newIn].
      *
-     * @return the new records; null when the cells hold no answer yet (the first answer is the whole journal,
-     *   see [restart]), when the answer does not show the newest record kept, or the cells lost the newest
-     *   record given: nothing is kept then
+     * @return the new records; null when the answer does not lay over the cells, see [newIn]: nothing is kept then
      */
-    fun take(answer: List<Answered>, offsetMs: Long, nowMs: Long): Added? {
+    fun take(answer: List<Answered>, recordCount: Int, offsetMs: Long, nowMs: Long): Added? {
+        val newCount = newIn(answer, recordCount) ?: return null
+        return keep(answer, newCount, past = false, offsetMs, nowMs)
+    }
+
+    /**
+     * How many records of [answer] are new above the copy; null when the answer does not lay over it, or no answer
+     * was kept yet. The pump holds [recordCount] records: it only adds records, and drops the oldest ones only when
+     * its journal is full. So a journal not full holds the copy and the new records, and nothing else. Over an empty
+     * copy every record is new, and the answer must be the whole journal.
+     */
+    fun newIn(answer: List<Answered>, recordCount: Int): Int? {
         if (readAtMs() == null) return null
         val cells = journalCells()
         // The newest record given always has its cell: without it the base lost cells, and the records
         // above the ones left would be taken as new. The empty journal kept (see restart) has none to lose.
         if (cells.lastOrNull()?.seq != topSeq() && journalFrom() <= topSeq()) return null
-        val newCount = JournalOverlay.newOfFrames(answer.map { it.frame }, cells.map { it.bytes!! }) ?: return null
-        return keep(answer, newCount, past = false, offsetMs, nowMs)
+        val full = recordCount >= CAPACITY && cells.isNotEmpty()
+        val grown = recordCount - cells.size
+        val newCount = JournalOverlay.newOfFrames(answer.map { it.frame }, cells.map { it.bytes!! }, atLeast = if (full) 0 else maxOf(grown, 0))
+        return newCount?.takeIf { full || it == grown }
     }
 
-    /** Keep [read] as the start of the journal read whole, see `WholeJournal`: its records are numbered anew above the cells. */
+    /** True when the cells hold records of the journal the pump keeps now. */
+    fun holdsRecords(): Boolean = !keptFrames().isNullOrEmpty()
+
+    /** Keep [read] as the start of the journal read whole, see `WholeJournal` and `JournalFailure`: its records are numbered anew above the cells. */
     fun restart(answer: List<Answered>, offsetMs: Long, nowMs: Long): Added {
         store.putState(serial, FROM_KEY, (topSeq() + 1).toString())
         return keep(answer, answer.size, past = true, offsetMs, nowMs)
@@ -87,18 +101,6 @@ class BolusCells(private val store: ApexStore, private val serial: String) {
 
     /** When the last answer was read; null before the first. */
     fun readAtMs(): Long? = store.state(serial, READ_AT_KEY)?.toLongOrNull()
-
-    /** How many records the pump said its journal holds at the last answer kept; null before the first. */
-    fun recordCount(): Int? = store.state(serial, COUNT_KEY)?.toIntOrNull()
-
-    /** The pump said its journal holds [count] records. */
-    fun countSeen(count: Int) = store.putState(serial, COUNT_KEY, count.toString())
-
-    /** The moment of the newest record with a date that the cells hold; null when they hold none. */
-    fun newestDatedAtMs(): Long? = journalCells().asReversed().firstNotNullOfOrNull { cell ->
-        val record = ApexBolusRecord.decode(ApexResponseFrame(cell.bytes!!))?.takeIf { !it.dateBroken }
-        record?.let { r -> cell.offsetMs?.let { ApexClock.momentOf(r.clockSeconds, it) } }
-    }
 
     /** The records of the journal the pump keeps now, as it gave them, newest first. Null before the first answer. */
     fun keptFrames(): List<ByteArray>? = if (readAtMs() == null) null else journalCells().asReversed().map { it.bytes!! }
@@ -213,9 +215,6 @@ class BolusCells(private val store: ApexStore, private val serial: String) {
 
         /** The number of the first record of the journal the pump keeps now. */
         const val FROM_KEY = "bolusJournalFromSeq"
-
-        /** How many records the pump said its journal holds, see [recordCount]. */
-        const val COUNT_KEY = "bolusJournalRecordCount"
 
         /** How many records the pump's journal holds. */
         const val CAPACITY = 128L

@@ -86,14 +86,14 @@ class AapsCarrier(
                     NoticeKind.FAULTS_SHARED         -> rh.gs(R.string.apex_notice_faults_shared, dateUtil.timeString(write.atMs), write.units)
                     NoticeKind.OURS_NO_RECORD        -> rh.gs(R.string.apex_notice_ours_no_record, dateUtil.timeString(write.atMs), write.units)
                     NoticeKind.IMPLAUSIBLE_ROW       -> rh.gs(R.string.apex_notice_implausible_row, dateUtil.timeString(write.atMs), write.units)
-                    NoticeKind.JOURNAL_MISMATCH       -> rh.gs(R.string.apex_notice_journal_mismatch, since(write), dateUtil.timeString(write.atMs), write.units)
-                    NoticeKind.JOURNAL_MISMATCH_AGAIN -> rh.gs(R.string.apex_notice_journal_mismatch_again, since(write), dateUtil.timeString(write.atMs), write.units)
+                    NoticeKind.JOURNAL_MISMATCH       -> rh.gs(R.string.apex_notice_journal_mismatch, since(write.fromMs, write.atMs), dateUtil.timeString(write.atMs), write.units)
+                    NoticeKind.JOURNAL_MISMATCH_AGAIN -> rh.gs(R.string.apex_notice_journal_mismatch_again, since(write.fromMs, write.atMs), dateUtil.timeString(write.atMs), write.units)
                 }
-                aapsLogger.error(LTag.PUMP, "Apex: $text")
-                notificationManager.post(NotificationId.PUMP_ERROR, text, level = NotificationLevel.URGENT)
-                // The notice stays in the treatment history too, next to the bolus it is about.
-                runBlocking { pumpSync.insertAnnouncement(text, null, PumpType.APEX, serial) }
+                tell(text, NotificationLevel.URGENT, serial)
             }
+
+            // Numbers that match need no alarm, the loop goes on.
+            is AapsWrite.JournalFailed -> tell(journalFailed(write), if (write.match) NotificationLevel.IMPORTANT else NotificationLevel.URGENT, serial)
 
             is AapsWrite.Refill  -> {
                 val type = typeOf(write)
@@ -132,9 +132,22 @@ class AapsCarrier(
 
     private fun typeOf(write: AapsWrite.Refill): TE.Type = if (write.cannula) TE.Type.CANNULA_CHANGE else TE.Type.INSULIN_CHANGE
 
-    /** Where the data of a mismatch start: the time, with the date when it is another day than the end. */
-    private fun since(write: AapsWrite.Notice): String =
-        if (dateUtil.isSameDay(write.fromMs, write.atMs)) dateUtil.timeString(write.fromMs) else dateUtil.dateAndTimeString(write.fromMs)
+    /** The user is told [text]; it stays in the treatment history too, next to the bolus it is about. */
+    private fun tell(text: String, level: NotificationLevel, serial: String) {
+        aapsLogger.error(LTag.PUMP, "Apex: $text")
+        notificationManager.post(NotificationId.PUMP_ERROR, text, level = level)
+        runBlocking { pumpSync.insertAnnouncement(text, null, PumpType.APEX, serial) }
+    }
+
+    private fun journalFailed(write: AapsWrite.JournalFailed): String {
+        val since = since(write.fromMs, write.atMs)
+        val statistics = write.statisticsUnits ?: return rh.gs(R.string.apex_journal_failed_no_statistics, since, write.oursUnits, write.journalUnits)
+        return rh.gs(if (write.match) R.string.apex_journal_failed_match else R.string.apex_journal_failed_mismatch, since, write.oursUnits, write.journalUnits, statistics)
+    }
+
+    /** Where the data from [fromMs] to [atMs] start: the time, with the date when it is another day than the end. */
+    private fun since(fromMs: Long, atMs: Long): String =
+        if (dateUtil.isSameDay(fromMs, atMs)) dateUtil.timeString(fromMs) else dateUtil.dateAndTimeString(fromMs)
 
     /** The loop is opened when it runs closed: what the pump delivered is not known in full, the user decides. */
     private suspend fun openLoop() {

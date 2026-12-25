@@ -32,6 +32,9 @@ class StatisticsDays(private val store: ApexStore, private val serial: String) {
     /** The day the next heartbeat counts from: the top of the copy. */
     fun active(): ApexDailyRecord? = frames().firstOrNull()?.let { ApexDailyRecord.decode(ApexResponseFrame(it)) }
 
+    /** When the day kept was read, UTC milliseconds: the last reconciliation. Null when none is kept. */
+    fun keptAtMs(): Long? = store.snapshot(serial, SnapshotKind.DAILY)?.readAtMs
+
     /** How the basal and the temporary basal fields moved since the day kept, U, over [ms]. */
     class Moved(val basalUnits: Double, val tbrUnits: Double, val ms: Long)
 
@@ -42,7 +45,7 @@ class StatisticsDays(private val store: ApexStore, private val serial: String) {
     fun movedSinceKept(today: ApexDailyRecord, atMs: Long): Moved? {
         val kept = active() ?: return null
         if (today.dayClockSeconds != kept.dayClockSeconds || !ApexDailyRecord.holdsKept(today, kept)) return null
-        val keptAtMs = store.snapshot(serial, SnapshotKind.DAILY)?.readAtMs ?: return null
+        val keptAtMs = keptAtMs() ?: return null
         return Moved(today.basalUnits - kept.basalUnits, today.tbrUnits - kept.tbrUnits, atMs - keptAtMs)
     }
 

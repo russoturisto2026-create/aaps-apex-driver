@@ -35,7 +35,7 @@ class BolusAccountTest {
     /** A short answer: [top] over the five records of the past. */
     private fun answerWith(vararg top: BolusCells.Answered): BolusCells.Added {
         val answer = top.toList() + (1..5).map { record(tenOClock - it * 60L, 20, 20) }
-        return journal.take(answer, offsetMs, nowMs)!!
+        return journal.take(answer, answer.size, offsetMs, nowMs)!!
     }
 
     @Test
@@ -44,12 +44,12 @@ class BolusAccountTest {
         // The whole journal, under its own object byte: one record new over the five of the copy.
         val whole = listOf(record(tenOClock, 20, 20, objectType = ApexProtocol.HistoryOpcode.BOLUS_HISTORY)) +
             (1..5).map { record(tenOClock - it * 60L, 20, 20, objectType = ApexProtocol.HistoryOpcode.BOLUS_HISTORY) }
-        val added = journal.take(whole, offsetMs, nowMs)!!
+        val added = journal.take(whole, whole.size, offsetMs, nowMs)!!
         assertEquals(1, added.records.size)
         assertEquals(6L, journal.topSeq())
         // Then a short answer, one record newer, over the copy taken from the whole journal.
         val short = listOf(record(tenOClock + 60L, 20, 20), record(tenOClock, 20, 20)) + (1..4).map { record(tenOClock - it * 60L, 20, 20) }
-        val again = journal.take(short, offsetMs, nowMs)!!
+        val again = journal.take(short, 7, offsetMs, nowMs)!!
         assertEquals(1, again.records.size)
         assertEquals(7L, journal.topSeq())
     }

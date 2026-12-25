@@ -45,12 +45,12 @@ class ApexClockTest {
 
         // The phone moves to +9. The pump still stands in +8 and stamps a bolus 12:02. The tick that will write
         // the clock reads the journal first, still under +8, and then writes the clock with the journal counted at two.
-        val read = journal.take(listOf(record(12, 2, 25), record(11, 30, 20)), plus8, wallMs(13, 3) - plus9)!!
+        val read = journal.take(listOf(record(12, 2, 25), record(11, 30, 20)), 2, plus8, wallMs(13, 3) - plus9)!!
         assertEquals(recordMs(12, 2, plus8), read.records.single().atMs)
         ApexClock.clockWritten(store, serial, plus9, wallMs(13, 3) - plus9, "phone time changed", 2L)
 
         // The next read, under +9: a 13:10 record (number 3, after the write); the record before it (number 2) keeps +8.
-        val next = journal.take(listOf(record(13, 10, 30), record(12, 2, 25), record(11, 30, 20)), plus9, wallMs(13, 12) - plus9)!!
+        val next = journal.take(listOf(record(13, 10, 30), record(12, 2, 25), record(11, 30, 20)), 3, plus9, wallMs(13, 12) - plus9)!!
         assertEquals(listOf(3L), next.records.map { it.seq })
         assertEquals(recordMs(13, 10, plus9), next.records.single().atMs)
         assertEquals(recordMs(12, 2, plus8), next.previousTopAtMs)

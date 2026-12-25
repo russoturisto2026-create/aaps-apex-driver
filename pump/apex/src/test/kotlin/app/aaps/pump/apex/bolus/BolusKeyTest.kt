@@ -41,7 +41,7 @@ class BolusKeyTest {
     fun `a record laid over the cells later keeps the key it would have from a whole journal`() {
         val cells = BolusCells(FakeStore(), serial)
         cells.restart(journalOf(10).drop(1), 0L, nowMs)
-        val added = cells.take(journalOf(10), 0L, nowMs)!!
+        val added = cells.take(journalOf(10), 10, 0L, nowMs)!!
         assertEquals(keysOf(journalOf(10))[tenOClock + 59], cells.keys()[added.records.single().seq])
     }
 
