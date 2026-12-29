@@ -81,6 +81,9 @@
     <string name="apex_label_firmware">Прошивка</string>
     <string name="apex_label_protocol">Протокол</string>
     <string name="apex_label_driver">Драйвер</string>
+    <string name="apex_driver_newer">%1$s, вышла новая: %2$s</string>
+    <string name="apex_driver_update">Вышла новая версия драйвера Apex: %1$s.</string>
+    <string name="apex_driver_update_fixed">Вышла новая версия драйвера Apex: %1$s. Исправлено: %2$s</string>
     <string name="apex_link_connected">есть</string>
     <string name="apex_link_connecting">подключается</string>
     <string name="apex_link_disconnected">нет</string>

@@ -39,6 +39,7 @@ import app.aaps.pump.apex.keys.ApexStringKey
 import app.aaps.pump.apex.link.ApexConnection
 import app.aaps.pump.apex.protocol.ApexProtocol
 import app.aaps.pump.apex.state.ApexPumpState
+import app.aaps.pump.apex.update.DriverUpdate
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -81,6 +82,7 @@ class ApexOverviewViewModel(
     private val plugin: ApexPumpPlugin,
     private val commandQueue: CommandQueue,
     private val aapsToday: AapsToday,
+    private val driverUpdate: DriverUpdate,
     rxBus: RxBus
 ) : ViewModel() {
 
@@ -221,7 +223,12 @@ class ApexOverviewViewModel(
                     level = if (pumpState.suspended || pumpState.activeAlarmCodes.isNotEmpty()) StatusLevel.WARNING else StatusLevel.UNSPECIFIED
                 )
             )
-            add(PumpInfoRow(label = rh.gs(R.string.apex_label_driver), value = ApexConst.DRIVER_VERSION))
+            add(
+                PumpInfoRow(
+                    label = rh.gs(R.string.apex_label_driver),
+                    value = driverUpdate.newerVersion?.let { rh.gs(R.string.apex_driver_newer, ApexConst.DRIVER_VERSION, it) } ?: ApexConst.DRIVER_VERSION
+                )
+            )
         }
     }
 

@@ -51,6 +51,7 @@ import app.aaps.pump.apex.keys.ApexBooleanKey
 import app.aaps.pump.apex.keys.ApexIntKey
 import app.aaps.pump.apex.keys.ApexIntNonKey
 import app.aaps.pump.apex.keys.ApexStringKey
+import app.aaps.pump.apex.keys.ApexStringNonKey
 import app.aaps.pump.apex.link.ApexConnection
 import app.aaps.pump.apex.manager.ApexBasalProfiles
 import app.aaps.pump.apex.manager.ApexManager
@@ -63,12 +64,14 @@ import app.aaps.pump.apex.statistics.DailyTotals
 import app.aaps.pump.apex.store.ApexDatabase
 import app.aaps.pump.apex.trace.ApexTrace
 import app.aaps.pump.apex.trace.ApexTraceCat
+import app.aaps.pump.apex.update.DriverUpdate
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey as MetroIntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -113,6 +116,7 @@ class ApexPumpPlugin(
     private val pumpSetup: ApexPumpSetup,
     private val pumpClock: ApexPumpClock,
     private val dailyTotals: DailyTotals,
+    private val driverUpdate: DriverUpdate,
     private val trace: ApexTrace,
     private val rxBus: RxBus,
     private val blePreCheck: BlePreCheck,
@@ -129,7 +133,7 @@ class ApexPumpPlugin(
         }
         .pluginName(TextRef.AndroidRes(R.string.apex_pump))
         .description(TextRef.AndroidRes(R.string.apex_description)),
-    ownPreferences = ApexStringKey.entries + ApexBooleanKey.entries + ApexIntKey.entries + ApexIntNonKey.entries,
+    ownPreferences = ApexStringKey.entries + ApexBooleanKey.entries + ApexIntKey.entries + ApexIntNonKey.entries + ApexStringNonKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, OwnDatabasePlugin {
 
@@ -143,6 +147,9 @@ class ApexPumpPlugin(
 
     /** The watch over the pump's heartbeat, for as long as the plugin runs, see [HeartbeatOverdue]. */
     private var beatWatch: Job? = null
+
+    /** The watch for a newer driver, for as long as the plugin runs, see [DriverUpdate]. */
+    private var updateWatch: Job? = null
 
     override suspend fun onStart() {
         super.onStart()
@@ -162,6 +169,12 @@ class ApexPumpPlugin(
                 if (heartbeatOverdue.check(System.currentTimeMillis())) launch { commandQueue.customCommand(ApexHeartbeatOverdue()) }
             }
         }
+        updateWatch = pluginScope.launch(Dispatchers.IO) {
+            while (isActive) {
+                driverUpdate.checkIfDue(System.currentTimeMillis())
+                delay(DriverUpdate.CHECK_MS)
+            }
+        }
     }
 
     override suspend fun onStop() {
@@ -169,6 +182,8 @@ class ApexPumpPlugin(
         linkWatch = null
         beatWatch?.cancel()
         beatWatch = null
+        updateWatch?.cancel()
+        updateWatch = null
         connection.askOnHeartbeat = null
         // Nothing of this run is trusted by the next start: the link is closed and what was read is
         // dropped, as at an app start. The next start reads the pump again, as the settings say.

@@ -1,3 +1,14 @@
+# Changes: v4 from 2026.12.29.2 to 2026.12.29.3
+
+## New versions
+
+- **The driver tells when a newer version of it is out.** Once a day it reads a small file,
+  `apex-driver.json`, of the repository `aaps-4.0-apex-custom-build` on GitHub. Each new version is
+  told once, on the main screen; after that only the driver's screen shows it, next to its own
+  version. Without the internet nothing is said.
+- The driver only reads the file. It sends nothing about you or the pump, and it does not download or
+  install the update.
+
 # Changes: v4 from 2026.12.25.1 to 2026.12.29.2
 
 ## Daily statistics and basal
@@ -386,6 +397,16 @@ The branch `main` holds the v4 driver.
 - While extended boluses are allowed on the pump, the driver takes no command.
 
 ---
+
+# Изменения: v4 с 2026.12.29.2 до 2026.12.29.3
+
+## Новые версии
+
+- **Драйвер сообщает, что вышла его новая версия.** Раз в сутки он читает небольшой файл
+  `apex-driver.json` из репозитория `aaps-4.0-apex-custom-build` на GitHub. О каждой новой версии
+  говорится один раз, на главном экране; потом её видно только на экране драйвера, рядом с его
+  версией. Без интернета драйвер ничего не сообщает.
+- Файл только читается. О вас и о помпе ничего не отправляется, само обновление драйвер не скачивает и не ставит.
 
 # Изменения: v4 с 2026.12.25.1 до 2026.12.29.2
 

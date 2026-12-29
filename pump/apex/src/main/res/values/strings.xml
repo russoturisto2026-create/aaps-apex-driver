@@ -83,6 +83,9 @@
     <string name="apex_label_firmware">Firmware</string>
     <string name="apex_label_protocol">Protocol</string>
     <string name="apex_label_driver">Driver</string>
+    <string name="apex_driver_newer">%1$s, newer is out: %2$s</string>
+    <string name="apex_driver_update">A new version of the Apex driver is out: %1$s.</string>
+    <string name="apex_driver_update_fixed">A new version of the Apex driver is out: %1$s. Fixed: %2$s</string>
     <string name="apex_link_connected">connected</string>
     <string name="apex_link_connecting">connecting</string>
     <string name="apex_link_disconnected">not connected</string>
