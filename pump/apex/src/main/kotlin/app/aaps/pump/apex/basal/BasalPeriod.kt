@@ -1,5 +1,6 @@
 package app.aaps.pump.apex.basal
 
+import app.aaps.pump.apex.clock.ApexClock
 import app.aaps.pump.apex.statistics.Delivered
 import app.aaps.pump.apex.statistics.StatisticsDays
 import app.aaps.pump.apex.protocol.ApexDailyRecord
@@ -20,6 +21,7 @@ import app.aaps.pump.apex.protocol.ApexProtocol
  *   period closes by the records of the old days, and the next one begins from nothing in the new
  *   day. What the new day holds went in after the pump's midnight, though the statistics are read
  *   a few seconds after the mark; so the days of AAPS and of the pump hold the same basal;
+ * - no more basal than the pump can deliver is taken, see [mostUnits];
  * - when the pump's numbers cannot be held against the mark, the period waits or begins anew, see [step].
  *
  * Arithmetic only; the keeper holds the period in the store and writes the rows.
@@ -66,13 +68,18 @@ object BasalPeriod {
 
         /** There is no count to close from: the period begins anew at this heartbeat, its rows stay as ordered. */
         data class Restart(val why: String) : Step
+
+        /** The statistics moved by [units], more than the [mostUnits] the pump can deliver: they are not believed. As [Restart]. */
+        data class Impossible(val units: Double, val mostUnits: Double) : Step
     }
 
     /**
      * @param now what the pump had delivered by this heartbeat. Broken statistics: the period waits for the
      * next heartbeat. The day the period began in is gone from the answer: it begins anew, its rows stay as ordered.
+     * @param readAtMs when the statistics were read: they hold what went in after the mark [atMs] too.
+     * @param maxRate the max basal of the pump, U/h.
      */
-    fun step(start: Mark, atMs: Long, now: Delivered): Step {
+    fun step(start: Mark, atMs: Long, now: Delivered, readAtMs: Long, maxRate: Double): Step {
         if (!isDue(start.atMs, atMs)) return Step.Wait
         if (now.broken) return Step.Postpone("days_broken")
         val from = start.day
@@ -83,9 +90,17 @@ object BasalPeriod {
         val newDay = at > 0 && top.hasDate && top.dayClockSeconds != from.dayClockSeconds
         val after = StatisticsDays.counted(days.take(at)).let { if (newDay) it.drop(1) else it }
         val moved = after.sumOf { it.basalUnits + it.tbrUnits } + (days[at].basalUnits + days[at].tbrUnits) - (from.basalUnits + from.tbrUnits)
+        val most = mostUnits(readAtMs - start.atMs, maxRate)
+        if (moved > most + ApexProtocol.ROUNDING) return Step.Impossible(moved, most)
         val next = if (newDay) ApexDailyRecord(0, 0.0, 0.0, 0.0, top.dayClockSeconds) else null
         return Step.Close(Math.round(moved / ApexProtocol.DOSE_SCALE) * ApexProtocol.DOSE_SCALE, next)
     }
+
+    /**
+     * The most basal, U, that can go in over [ms] at [maxRate] U/h, and one portion more: the pump gives in
+     * portions, so a short period may hold one that was gathered before it.
+     */
+    fun mostUnits(ms: Long, maxRate: Double): Double = maxRate * ms / ApexClock.HOUR_MS + ApexProtocol.DOSE_SCALE
 
     /** True when the heartbeat at [atMs] ends the period begun at [startMs]: the next heartbeat. */
     fun isDue(startMs: Long, atMs: Long): Boolean = atMs > startMs

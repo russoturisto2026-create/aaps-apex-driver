@@ -20,8 +20,8 @@ class BasalPeriodTest {
     private fun day(basalRaw: Int, tbrRaw: Int, bolusRaw: Int = 40, key: Long = today) =
         ApexDailyRecord(0, bolusRaw * 0.025, basalRaw * 0.025, tbrRaw * 0.025, key)
 
-    private fun step(start: BasalPeriod.Mark, atMs: Long, vararg days: ApexDailyRecord, broken: Boolean = false) =
-        BasalPeriod.step(start, atMs, Delivered(days.toList(), broken))
+    private fun step(start: BasalPeriod.Mark, atMs: Long, vararg days: ApexDailyRecord, broken: Boolean = false, maxRate: Double = 25.0) =
+        BasalPeriod.step(start, atMs, Delivered(days.toList(), broken), atMs + 6_000L, maxRate)
 
     @Test
     fun `the mark survives the store as one line`() {
@@ -47,6 +47,30 @@ class BasalPeriodTest {
     @Test
     fun `off never closes`() {
         val start = BasalPeriod.Mark(tenOhFive, day(400, 20))
+    }
+
+    /** A real log: the oldest day stood on top, and the next heartbeat found nine days above it. */
+    @Test
+    fun `more than the pump can deliver is not believed - 40,35 U and 1,075 U in two minutes`() {
+        val oldest = BasalPeriod.Mark(tenOhFive, day(0, 0, key = yesterday))
+        val nine = step(oldest, tenOhFive + 2 * minute, day(2, 41), day(150, 1464, key = yesterday))
+        assertEquals(40.35, (nine as BasalPeriod.Step.Impossible).units, 1e-9)
+        val today = step(BasalPeriod.Mark(tenOhFive, day(0, 0)), tenOhFive + 2 * minute, day(2, 41))
+        assertEquals(1.075, (today as BasalPeriod.Step.Impossible).units, 1e-9)
+    }
+
+    @Test
+    fun `one portion in a short period is the pump's way, two at a low max basal are not`() {
+        val start = BasalPeriod.Mark(tenOhFive, day(400, 20))
+        assertEquals(BasalPeriod.Step.Close(0.025), step(start, tenOhFive + 2 * minute, day(400, 21), maxRate = 0.125))
+        assertEquals(true, step(start, tenOhFive + 2 * minute, day(400, 22), maxRate = 0.125) is BasalPeriod.Step.Impossible)
+    }
+
+    @Test
+    fun `the max basal itself closes, with what went in between the mark and the read`() {
+        val start = BasalPeriod.Mark(tenOhFive, day(400, 20))
+        // 25 U/h over 126 s is 0.875 U, 35 steps.
+        assertEquals(35 * 0.025, (step(start, tenOhFive + 2 * minute, day(435, 20)) as BasalPeriod.Step.Close).units, 1e-9)
     }
 
     @Test

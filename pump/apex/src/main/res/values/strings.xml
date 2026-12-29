@@ -93,6 +93,7 @@
     <string name="apex_alarm_glucose">time to measure glucose</string>
     <string name="apex_alarm_low_insulin">low insulin</string>
     <string name="apex_alarm_occlusion">no delivery (occlusion)</string>
+    <string name="apex_alarm_motor_error">motor error</string>
     <string name="apex_alarm_reservoir_empty">reservoir empty</string>
     <string name="apex_alarm_daily_limit">daily limit reached</string>
     <string name="apex_alarm_code">code %1$d</string>

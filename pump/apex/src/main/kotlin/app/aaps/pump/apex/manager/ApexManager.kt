@@ -183,14 +183,18 @@ class ApexManager(
             decode = ApexBolusRecord::decode, describe = ::describeBolus
         )
 
-    /** Read the newest days of the daily statistics, today first: insulin by kind, see [ApexDailyRecord]. */
+    /**
+     * Read the newest days of the daily statistics: insulin by kind, see [ApexDailyRecord]. Today is the record
+     * number 0, not the one that came first: a late record of the read before can come ahead of it. An answer
+     * without the record 0 has a record missing and is read again, see `ReadAgain`.
+     */
     fun readDailyStats(): ApexJournalAnswer<ApexDailyRecord>? =
         readRecords(
             "daily statistics", ApexProtocol.HistoryOpcode.LATEST_DAILY_STATS,
             ApexProtocol.GROUP_CONTROL, ApexProtocol.HistoryOpcode.LATEST_DAILY_STATS, ApexProtocol.PARAMETER_LATEST,
             burstFrameCap = ApexProtocol.ALIAS_ANSWER_FRAMES,
             decode = ApexDailyRecord::decode
-        ) { "day ${it.index} from key ${it.dayClockSeconds}: bolus ${it.bolusUnits} basal ${it.basalUnits} temporary ${it.tbrUnits} U" }
+        ) { "day ${it.index} from key ${it.dayClockSeconds}: bolus ${it.bolusUnits} basal ${it.basalUnits} temporary ${it.tbrUnits} U" }?.byNumber()
 
     /** Read the refill journal, newest first, see [ApexRefillRecord]. */
     fun readRefills(): ApexJournalAnswer<ApexRefillRecord>? =

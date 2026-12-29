@@ -41,6 +41,26 @@ class ReadAgainTest {
         assertTrue(notWorking.isEmpty())
     }
 
+    /** A real log: the first read lost its last day, and that day came late, on top of the second read. */
+    @Test
+    fun `a late record of the read before on top of the answer - read again, the whole one is taken`() {
+        val holed = ApexJournalAnswer((0..8).map { record(it) }, recordCount = 100, lost = 1)
+        val late = ApexJournalAnswer((listOf(9) + (0..9)).map { record(it) }, recordCount = 100)
+        val whole = ApexJournalAnswer((0..9).map { record(it) }, recordCount = 100)
+        val answers = ArrayDeque(listOf(holed, late, whole))
+        val read = ReadAgain.journal(AAPSLoggerTest(), "daily statistics", { reads++; answers.removeFirst() }, { notWorking.add(it) }) { emptyList() }
+        assertEquals(3, reads)
+        assertEquals((0..9).toList(), read!!.answer.entries.map { it.record })
+    }
+
+    @Test
+    fun `records out of order or twice at every read - not read this time, the pump works`() {
+        assertNull(journal(ApexJournalAnswer(listOf(9, 0, 1).map { record(it) }, recordCount = 100)))
+        assertNull(journal(ApexJournalAnswer(listOf(0, 1, 1).map { record(it) }, recordCount = 100)))
+        assertEquals(6, reads)
+        assertTrue(notWorking.isEmpty())
+    }
+
     @Test
     fun `a record missing every time - not read this time, the pump works`() {
         assertNull(journal(ApexJournalAnswer((1..9).map { record(it) }, recordCount = 100, lost = 1)))

@@ -11,6 +11,8 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.apex.aaps.AapsToday
 import app.aaps.pump.apex.protocol.ApexDailyRecord
+import app.aaps.pump.apex.protocol.ApexProtocol
+import app.aaps.pump.apex.protocol.ApexSettings
 import app.aaps.pump.apex.statistics.Delivered
 import app.aaps.pump.apex.store.ApexStore
 import app.aaps.pump.apex.clock.ApexClock
@@ -51,14 +53,14 @@ class BasalPeriodKeeper(
     fun mode(): ExactBasalMode = ExactBasalMode.of(preferences.get(ApexStringKey.ExactBasal))
 
     /**
-     * True when the heartbeat at [heartbeatAtMs], with the statistics [now], closes the period under way:
+     * True when the heartbeat at [heartbeatAtMs], with the statistics [now] read at [readAtMs] and [settings] of the pump, closes the period under way:
      * its rows become one row of the statistics then, and the temporary basal after the mark is the one
      * the status shows. The temporary basal facts add nothing to that, see `PictureReader`.
      */
-    fun closesAt(serial: String, heartbeatAtMs: Long, now: Delivered): Boolean {
+    fun closesAt(serial: String, heartbeatAtMs: Long, now: Delivered, readAtMs: Long, settings: ApexSettings?): Boolean {
         if (mode() == ExactBasalMode.OFF) return false
         val start = BasalPeriod.Mark.decode(store.state(serial, STATE_PERIOD)) ?: return false
-        return BasalPeriod.step(start, ApexClock.minuteStart(heartbeatAtMs), now) is BasalPeriod.Step.Close
+        return BasalPeriod.step(start, ApexClock.minuteStart(heartbeatAtMs), now, readAtMs, maxRate(settings)) is BasalPeriod.Step.Close
     }
 
     /** The heartbeat of [picture], whose reconciliation succeeded: the period under way is closed when due, and the next one begun. */
@@ -78,12 +80,17 @@ class BasalPeriodKeeper(
             begin(serial, atMs, now, "mode_on")
             return
         }
-        when (val step = BasalPeriod.step(start, atMs, now)) {
+        when (val step = BasalPeriod.step(start, atMs, now, picture.readAtMs, maxRate(picture.status.settings))) {
             BasalPeriod.Step.Wait        -> Unit
 
             is BasalPeriod.Step.Postpone -> postponed(start.atMs, step.why)
 
             is BasalPeriod.Step.Restart  -> begin(serial, atMs, now, step.why)
+
+            is BasalPeriod.Step.Impossible -> {
+                aapsLogger.error(LTag.PUMP, "Apex: the statistics give ${step.units} U of basal since ${start.atMs}, the pump can deliver ${step.mostUnits} U at most: not written, the rows stay as ordered")
+                begin(serial, atMs, now, "over_max_basal")
+            }
 
             is BasalPeriod.Step.Close    -> {
                 val ordered = runBlocking { aapsToday.basalBetween(start.atMs, atMs) }
@@ -92,6 +99,9 @@ class BasalPeriodKeeper(
             }
         }
     }
+
+    /** The max basal the pump holds, U/h; the most any Apex pump can do while its settings are not known. */
+    private fun maxRate(settings: ApexSettings?): Double = settings?.let { it.maxBasalRaw * ApexProtocol.DOSE_SCALE } ?: PUMP_MAX_RATE
 
     /** The period is put off to the next heartbeat, for [why]. */
     private fun postponed(fromMs: Long?, why: String) {
@@ -164,6 +174,9 @@ class BasalPeriodKeeper(
 
         /** The period under way, see [BasalPeriod.Mark.encode]; absent with the mode off. */
         const val STATE_PERIOD = "basalPeriod"
+
+        /** The highest basal rate an Apex pump can be set to, U/h, see `PumpType.APEX`. */
+        private const val PUMP_MAX_RATE = 25.0
 
         /** How far past the read rows are looked for: a row placed in the minute under way lies a little after the mark. */
         private const val ROWS_AHEAD_MS = ApexClock.HOUR_MS

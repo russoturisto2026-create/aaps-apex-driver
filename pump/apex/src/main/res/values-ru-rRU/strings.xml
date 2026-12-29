@@ -91,6 +91,7 @@
     <string name="apex_alarm_glucose">пора измерить глюкозу</string>
     <string name="apex_alarm_low_insulin">мало инсулина</string>
     <string name="apex_alarm_occlusion">нет подачи (окклюзия)</string>
+    <string name="apex_alarm_motor_error">ошибка мотора</string>
     <string name="apex_alarm_reservoir_empty">резервуар пуст</string>
     <string name="apex_alarm_daily_limit">достигнут суточный лимит</string>
     <string name="apex_alarm_code">код %1$d</string>

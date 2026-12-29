@@ -1,3 +1,23 @@
+# Changes: v4 from 2026.12.25.1 to 2026.12.29.2
+
+## Daily statistics and basal
+
+- **A late record no longer writes a basal the pump did not give.** A read of the daily statistics
+  lost its last day, and that day came late, on top of the next read. The driver took it for today,
+  and the basal of nine days went to AAPS as one row of two minutes: 40.35 U, 1210.5 U/h. The pump
+  did not give it, but AAPS counted it as insulin on board. Now today is the record number 0, not the
+  one that came first; an answer without it is read again. The screen shows the same record.
+- An answer of the other journals (boluses, refills) whose records are out of order or came twice is
+  read again.
+- **A basal above what the pump can deliver is not written.** The limit is the max basal of the pump
+  over the time of the period, and one portion more. Above it the temporary basal rows stay as
+  ordered, the account begins anew at this heartbeat, and the AAPS log tells it. The loop goes on.
+- If you see such a row in the treatments, delete it by hand: an update does not take it out.
+
+## Alarms
+
+- Alarm code 11 has a name now: motor error.
+
 # Changes: v4 from 2026.12.24.1 to 2026.12.25.1
 
 ## Bolus journal
@@ -366,6 +386,26 @@ The branch `main` holds the v4 driver.
 - While extended boluses are allowed on the pump, the driver takes no command.
 
 ---
+
+# Изменения: v4 с 2026.12.25.1 до 2026.12.29.2
+
+## Суточная статистика и базал
+
+- **Опоздавшая запись больше не создаёт базал, которого помпа не подавала.** При чтении суточной
+  статистики потерялся последний день, а потом он пришёл с опозданием, в начале следующего ответа.
+  Драйвер принял его за сегодняшний, и базал за девять дней попал в AAPS одной строкой на две минуты:
+  40,35 Ед, 1210,5 Ед/ч. Помпа этого не вводила, но AAPS посчитал это активным инсулином. Теперь
+  сегодняшний день – это запись с номером 0, а не та, что пришла первой; ответ без неё читается
+  заново. Экран показывает ту же запись.
+- Ответ других журналов (болюсы, заправки), где записи идут не по порядку или повторяются, читается заново.
+- **Базал больше, чем помпа может подать, не записывается.** Предел – максимальный базал помпы за
+  время периода и ещё одна порция. Если насчитано больше, строки временного базала остаются как
+  заказаны, учёт начинается заново с этого пульса, а в лог AAPS пишется ошибка. Цикл продолжает работать.
+- Если такая строка уже есть в лечении, удалите её вручную: обновление её не уберёт.
+
+## Тревоги
+
+- У тревоги с кодом 11 появилось название: ошибка мотора.
 
 # Изменения: v4 с 2026.12.24.1 до 2026.12.25.1
 

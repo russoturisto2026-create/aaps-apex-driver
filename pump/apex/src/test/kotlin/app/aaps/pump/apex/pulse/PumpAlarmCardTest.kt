@@ -27,6 +27,7 @@ class PumpAlarmCardTest {
     }
     private val rh: ResourceHelper = mock {
         on { gs(R.string.apex_alarm_occlusion) } doReturn "no delivery (occlusion)"
+        on { gs(R.string.apex_alarm_motor_error) } doReturn "motor error"
         on { gs(eq(R.string.apex_pump_alarm), any()) } doReturn "alarm"
     }
     private val card = PumpAlarmCard(AAPSLoggerTest(), notifications, rh)
@@ -43,6 +44,12 @@ class PumpAlarmCardTest {
         card.seen(emptyList())
         verify(notifications).dismiss(handle)
         verify(notifications, never()).dismiss(NotificationId.PUMP_ERROR)
+    }
+
+    @Test
+    fun `code 11 - the card names it a motor error`() {
+        card.seen(listOf(11))
+        verify(rh).gs(R.string.apex_pump_alarm, "motor error")
     }
 
     @Test

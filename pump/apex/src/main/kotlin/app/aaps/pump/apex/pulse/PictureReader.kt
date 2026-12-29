@@ -106,7 +106,7 @@ class PictureReader(
         val tbrGate = when {
             serial.isEmpty()   -> TbrGate.Decision(false, "no pump known yet")
             readAll != null    -> TbrGate.Decision(true, readAll.reason)
-            basalPeriod.closesAt(serial, heartbeatAtMs, Delivered(days.answer.entries.map { it.record }, days.repeatedBroken)) ->
+            basalPeriod.closesAt(serial, heartbeatAtMs, Delivered(days.answer.entries.map { it.record }, days.repeatedBroken), System.currentTimeMillis(), status.settings) ->
                 TbrGate.Decision(false, "the exact basal record closes its period at this heartbeat: the statistics are the row")
             else               -> TbrGate.decide(TbrReconciliation.lastOf(store, serial)?.status, status.status, movedSinceKept(serial, days, status.readAtMs))
         }

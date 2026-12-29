@@ -58,6 +58,7 @@ class PumpAlarmCard(
         2    -> rh.gs(R.string.apex_alarm_glucose)
         3    -> rh.gs(R.string.apex_alarm_low_insulin)
         8    -> rh.gs(R.string.apex_alarm_occlusion)
+        11   -> rh.gs(R.string.apex_alarm_motor_error)
         13   -> rh.gs(R.string.apex_alarm_reservoir_empty)
         14   -> rh.gs(R.string.apex_alarm_daily_limit)
         else -> rh.gs(R.string.apex_alarm_code, code)
